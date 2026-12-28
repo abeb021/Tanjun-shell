@@ -1,3 +1,7 @@
+# Legacy hyprlang fallback for setups that do not use the Lua rice.
+# The shipped rice is Lua under compositors/hyprland/ (setup.sh writes the stub);
+# keep these binds only when you are not loading that rice.
+
 # Hyprland lua rice is in the clone. Attach it once:
 
 #   bash scripts/setup.sh

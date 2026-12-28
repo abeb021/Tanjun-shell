@@ -5,12 +5,10 @@
     ]
   },
   "services": {
-    "weatherCity": "Berlin",
-    "budsMac": "",
-    "budsName": ""
+    "weatherCity": "Berlin"
   },
   "appearance": {
-    "fontPx": 14
+    "fontPx": 13
   },
   "notifications": {
     "dnd": false

@@ -8,7 +8,7 @@ Current: **v3.6**
 - [x] Popouts from bar icons; System from 単
 - [x] Launcher: clock / weather / track, then app search
 - [x] Notifications, DND, volume / backlight OSD
-- [x] Nine named palettes
+- [x] Named hand-tuned palettes (now eleven: Monochrome, Obsidian, Gray, Deep Blue, Emerald, Golden Amber, Fiery Sunset, Rose Pink, Blood, Mocha, Macchiato)
 - [x] Workspaces on the bar
 - [x] Escape closes menus
 
@@ -26,7 +26,7 @@ Current: **v3.6**
 
 - [x] Super+Ctrl+… for audio, network, calendar, battery, notify, System
 - [x] Scroll / right / middle on bar icons
-- [x] DND bind; `scripts/setup.sh`
+- [x] DND bind in the compositor rice; `scripts/setup.sh` links the checkout and writes stubs
 
 ## v1.4 — system
 
@@ -54,8 +54,8 @@ Current: **v3.6**
 
 ## v1.8 — color
 
-- [x] Theme paints kitty / compositor / lock / wallpaper
-- [x] From wall + lock so the palette stays
+- [x] Theme rewrites user-owned kitty/hyprlock pointers when present, plus compositor/wallpaper
+- [x] From wall + keep-palette pin so the palette stays
 - [x] Notification actions
 - [x] Wallpaper picker
 
@@ -82,13 +82,13 @@ Current: **v3.6**
 
 ## v2.2
 
-- [x] `hyprland/` + `shell/`; `scripts/setup.sh`
+- [x] `compositors/hyprland/` + `shell/`; `scripts/setup.sh`
 - [x] Settings → screen: output, mode, scale, gamma
 
 ## v2.3 — lock
 
 - [x] Lock in Quickshell (wallpaper, clock, 単, password, fingerprint)
-- [x] Super+L, idle, sleep
+- [x] Lock keys: Super+L (Hyprland), Super+P (Hyprland and niri; niri keeps Mod+L for focus right), idle, sleep
 
 ## v2.4 — compositors
 
@@ -139,10 +139,10 @@ Current: **v3.6**
 ## v3.1 — settings
 
 - [x] Settings card; rail with a mark
-- [x] Pages: system, sound, screen, network, bluetooth, type, clock, weather, devices, color
+- [x] Pages: system, sound, screen, battery, network, bluetooth, font, clock, style, color
 - [x] Scale slider snaps to real stops
-- [x] Style page: Tanjun and Panel chrome, apart from palettes
-- [x] Chrome on every surface; ticks only on planes (settings, launcher, System, clipboard, polkit)
+- [x] Style page: Minimal and Chrome, apart from palettes
+- [x] Chrome on every surface (chips, marked rails, accent outlines); ticks removed
 
 ## v3.2 — harden
 
@@ -150,7 +150,7 @@ Current: **v3.6**
 - [x] Backlight / VPN / Host idle polls; overview freeze; Hypr windows gated
 - [x] Atomic config/state; wallpaper PIDs; no clobber of a real background file
 - [x] OverlayHost for popouts, launcher, System; lazy popouts; no Settings preload
-- [x] Settings nav and OSD off the menu bus; Type page; Tanjun wall dir
+- [x] Settings nav and OSD off the menu bus; Font page; Tanjun wall dir
 - [x] Launcher debounce; one clip decode; host `/proc`; buds in config; pollJson tests
 - [x] Snapshot `wallDir`; mkdir before config write; clip cache 32MiB; WallPick legacy fallback
 
@@ -169,9 +169,9 @@ Current: **v3.6**
 ## v3.5 — speed
 
 - [x] Host: one `--watch` helper while System/settings are open; delta CPU; no Repeater rewrite if the top list is unchanged
-- [x] Overview cards keyed by window id; desk ListView; unload Settings/Overview/Clipboard/Launcher after close
+- [x] Overview cards keyed by window id; desk ListView; Settings/Overview/Clipboard/Launcher unloaded after close (later keep-mapped for all overlays; see below)
 - [x] Niri capture + debounce; weather/backlight/clip/audio/launcher/paint/wait-qs cheap paths
-- [x] Idle RSS: GPU Qt Quick (removed QT_QUICK_BACKEND=software — it leaked into launcher apps via Hyprland/systemd env import); seal font; unload launcher; cap notifications
+- [x] Idle RSS: GPU Qt Quick (removed QT_QUICK_BACKEND=software — it leaked into launcher apps via Hyprland/systemd env import); seal font; cap notifications (overlays later keep-mapped; see below)
 
 ## v3.6 — edges and marks
 
@@ -185,10 +185,14 @@ Current: **v3.6**
 - [x] Picking a wall is never silent: a missing `swaybg`/`hyprpaper` skips only the image, the palette still applies, and helper stderr reaches the shell log; the nix modules install `matugen` (and `swaybg` on niri) so a fresh install has both
 - [x] niri: portal and file-dialog pickers open floating at half size
 - [x] niri: `Mod+H/J/K/L` focus binds; lock stays on `Mod+P` (niri rejects the duplicate `Mod+L`)
+- [x] Blood palette (blood-lang.org) added as the eleventh preset across shell JSON, compositor theme tables, Settings/search, and theme pointers
+- [x] DND persists in `config.json` (`notifications.dnd`) across restarts; clock refreshes after sleep
+- [x] Sidebar scrolls with the mouse wheel on every bar edge
+- [x] Style names normalised to Minimal and Chrome; tick chrome removed
 
 ## later — shell-owned motion and glass
 
-From the Serpantinum source read (see `.cursor/research.md`). All shell-side: no compositor requirement.
+From the shell-side motion and glass study (see `.agent/research.md`). All shell-side: no compositor requirement.
 
 - [x] Bar + open popup in one window, one path, per-region input masks — a real joint (`ac7d16f`)
 - [x] Bounded popup windows — superseded: the menus are items in the bar window now

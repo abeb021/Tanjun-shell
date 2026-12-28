@@ -189,9 +189,47 @@ def register(s) -> None:
     s.ok("clip keep file remains", keep.is_file(), str(keep))
 
     example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+    s.ok("example config object", isinstance(example, dict), str(type(example)))
     svc = example.get("services") if isinstance(example, dict) else None
+    s.ok("example services object", isinstance(svc, dict), str(type(svc)))
     if isinstance(svc, dict) and "budsMac" in svc:
-        s.ok("example budsMac empty", not svc.get("budsMac"), str(svc.get("budsMac")))
+        s.ok("example budsMac not empty placeholder", bool(svc.get("budsMac")), str(svc.get("budsMac")))
+
+    # Optional colors-only mode used by setup to seed niri's strip without
+    # repainting kitty/lock/wallpaper. It only exists once the paint branch lands.
+    paint_src = (SHELL / "scripts" / "tanjun-paint.py").read_text(encoding="utf-8")
+    if '"colors"' not in paint_src and "'colors'" not in paint_src:
+        s.skip("paint colors mode", "not implemented on this branch")
+    else:
+        ctmp = tmp / "colors-test"
+        shutil.rmtree(ctmp, ignore_errors=True)
+        home = ctmp / "home"
+        cfg_dir = ctmp / "config"
+        state_dir = ctmp / "state"
+        cache_dir = ctmp / "cache"
+        for d in (home, cfg_dir, state_dir, cache_dir):
+            d.mkdir(parents=True, exist_ok=True)
+        cenv = os.environ.copy()
+        cenv["HOME"] = str(home)
+        cenv["XDG_CONFIG_HOME"] = str(cfg_dir)
+        cenv["XDG_STATE_HOME"] = str(state_dir)
+        cenv["XDG_CACHE_HOME"] = str(cache_dir)
+        cenv.pop("NIRI_SOCKET", None)
+        cr = subprocess.run(
+            [sys.executable, str(SHELL / "scripts" / "tanjun-paint.py"), "colors", "dark", "blood"],
+            env=cenv,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        s.eq("paint colors exit", cr.returncode, 0)
+        kdl = cfg_dir / "niri" / "tanjun-colors.kdl"
+        s.ok("paint colors writes niri kdl", kdl.is_file(), (cr.stderr or "")[-200:])
+        if kdl.is_file():
+            text = kdl.read_text(encoding="utf-8")
+            s.ok("paint colors blood bg", "#0a0a0a" in text, text[:200])
+            s.ok("paint colors blood accent", "#dc1f3a" in text, text[:200])
+        s.ok("paint colors leaves kitty untouched", not (cfg_dir / "kitty" / "kitty.conf").exists())
 
     # Inhibitor parsing lives in Idle.qml: the shell reads systemd-inhibit's own
     # table, so there is no helper script to unit-test here.

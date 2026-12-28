@@ -3,18 +3,18 @@ import "../../services"
 
 // A 0..1 reveal progress driven by a damped spring instead of an eased tween.
 //
-// This is the motion Serpantinum's own popouts use (a 700 ms spring with a
-// gentle overshoot): a panel grows out of the bar, overshoots its final size by
-// a hair, and settles. Eased tweens read as "card sliding in"; a spring reads as
-// the surface being pulled out of the bar, which is what makes the join feel
-// continuous.
+// A 700 ms spring with a gentle overshoot makes a panel grow out of the bar,
+// overshoot its final size by a hair, and settle. Eased tweens read as "card
+// sliding in"; a spring reads as the surface being pulled out of the bar, which
+// is what makes the join feel continuous.
 QtObject {
     id: root
 
     property bool open: false
     property bool animated: Motion.kind !== "instant"
     // the spring above reaches ~97% at half its duration, so this is the knob
-    // that sets how long the pull out of the bar lasts (Serpantinum uses 700 ms)
+    // that sets how long the pull out of the bar lasts (about 700 ms at the
+    // default speed)
     property int openDuration: Math.round(Motion.slow * 1.6)
     property int closeDuration: Math.max(1, Math.round(Motion.fast))
 

@@ -18,7 +18,7 @@ def register(s) -> None:
         s.ok(f"nix file {path.name}", path.is_file(), str(path))
 
     if not shutil.which("nix-instantiate"):
-        s.ok("nix-instantiate (skip parse)", True, "not installed")
+        s.skip("nix-instantiate", "not installed")
         return
 
     for path in files:

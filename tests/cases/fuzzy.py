@@ -21,9 +21,9 @@ def _js(expr: str) -> tuple[str, int]:
 
 def register(s) -> None:
     node = shutil.which("node")
-    s.ok("node on PATH", bool(node), "node missing")
     s.exists(SHELL / "modules" / "settings" / "fuzzy.js")
     if not node:
+        s.skip("fuzzy", "node not installed")
         return
 
     out, code = _js('score("", "hello")')

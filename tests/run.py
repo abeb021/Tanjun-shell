@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tanjun checks. Score = passed / total. Exit 1 if any fail."""
+"""Tanjun checks. Score = passed / (passed + failed); skipped tools do not count green. Exit 1 if any fail."""
 from __future__ import annotations
 
 import importlib.util
@@ -18,12 +18,16 @@ class Suite:
     def __init__(self) -> None:
         self.passed = 0
         self.failed: list[str] = []
+        self.skipped: list[str] = []
 
     def ok(self, name: str, cond: bool, msg: str = "") -> None:
         if cond:
             self.passed += 1
             return
         self.failed.append(f"{name}" + (f"  {msg}" if msg else ""))
+
+    def skip(self, name: str, reason: str = "") -> None:
+        self.skipped.append(f"{name}" + (f"  {reason}" if reason else ""))
 
     def eq(self, name: str, got, want) -> None:
         self.ok(name, got == want, f"got {got!r} want {want!r}")
@@ -55,12 +59,20 @@ def main() -> int:
             mod.register(suite)
         except Exception:
             suite.ok(f"{mod.__name__} register", False, traceback.format_exc())
-    total = suite.passed + len(suite.failed)
+    total = suite.passed + len(suite.failed) + len(suite.skipped)
+    scored = suite.passed + len(suite.failed)
     ms = int((time.time() - t0) * 1000)
-    score = 0 if total == 0 else round(100 * suite.passed / total)
+    score = 0 if scored == 0 else (100 * suite.passed) // scored
+    if suite.failed and score >= 100:
+        score = 99
     for line in suite.failed:
         print(f"FAIL  {line}")
-    print(f"{suite.passed} passed  {len(suite.failed)} failed  {total} checks  score {score}  {ms}ms")
+    for line in suite.skipped:
+        print(f"SKIP  {line}")
+    print(
+        f"{suite.passed} passed  {len(suite.failed)} failed  "
+        f"{len(suite.skipped)} skipped  {total} checks  score {score}  {ms}ms"
+    )
     return 1 if suite.failed else 0
 
 
