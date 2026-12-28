@@ -1,6 +1,6 @@
 # TODO
 
-Current: **v3.6**
+Current: **v3.6** · Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ## v1.0 — bar
 
@@ -185,10 +185,14 @@ Current: **v3.6**
 - [x] Picking a wall is never silent: a missing `swaybg`/`hyprpaper` skips only the image, the palette still applies, and helper stderr reaches the shell log; the nix modules install `matugen` (and `swaybg` on niri) so a fresh install has both
 - [x] niri: portal and file-dialog pickers open floating at half size
 - [x] niri: `Mod+H/J/K/L` focus binds; lock stays on `Mod+P` (niri rejects the duplicate `Mod+L`)
-- [x] Blood palette (blood-lang.org) added as the eleventh preset across shell JSON, compositor theme tables, Settings/search, and theme pointers
+- [x] Blood palette (blood-lang.org) added as the eleventh preset across shell JSON, compositor theme tables, Settings/search, and theme pointers; companion kitty/hyprlock/hyprlang/hyprland themes synced
 - [x] DND persists in `config.json` (`notifications.dnd`) across restarts; clock refreshes after sleep
 - [x] Sidebar scrolls with the mouse wheel on every bar edge
 - [x] Style names normalised to Minimal and Chrome; tick chrome removed
+- [x] Audit hardening — security: logout keeps lock until teardown; lock password refocuses after failure; PAM source/destination permission checks, atomic install, fail-closed `pamDir`; clipboard content off process argv and stricter binary marker; IPC path/palette validation; `unlock` restricted to test host
+- [x] Audit hardening — shell: explicit `OverlayHost.panelItem`/`focusField` + `KeyPrime.hold()`; Overview backdrop dismisses; notifications seen while drawer open; focused-screen OSD/toasts; Polkit reply clearing; clipboard/settings focus; calendar month sync; bar hairline, per-screen KeyPrime, VPN event refresh, Host reader refcount; Theme preset validation; night-light boot/config sync and temp clamp; idle `0` disables + queued priority actions; bounded backlight probes; fontUi/fontJp wired; StyleCard preview; sparse config write queue, unknown-key preservation, malformed-file protection; calc exponent/length guard
+- [x] Audit hardening — compositors/scripts: no `hypridle` autostart; transient layer rules; persistent desks 1–3; Alt+Print active-output; reload scripts kill plain and NixOS-wrapped Quickshell and refuse duplicates; atomic paint, safe `hyprpaper.conf` creation/rewrite, PID verification/cleanup, cross-compositor pointers, side-effect-free `colors` mode; setup PAM/link/stub/seed/package/flag fixes; OBS helper no longer mutates OBS config; niri refresh-rate Hz conversion and 50 ms debounce
+- [x] Audit hardening — Nix/themes/tests/live: complete runtime dependencies (Python + websocket-client, libnotify, Hyprland/niri helpers), XDG-aware HM paths, niri color seed, `nixfmt`; all 11 Lua tables match shell JSON including `border_primaryAlpha`; docs/keys/IPC/config example refreshed; test runner skip/score counts, isolated config tests, parity/regression tests; live config synced (Melbourne clock, buds, idle defaults, Blood pointers/wallpaper/Hyprland stubs, niri output mode, stale PID/state cleanup)
 
 ## later — shell-owned motion and glass
 

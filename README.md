@@ -6,7 +6,7 @@
 
 One [Quickshell](https://quickshell.outfoxxed.me) process. Hyprland or niri; the shell does not care.
 
-### **[▶ Demo](docs/demo.webm)  -  [What you get](#what-you-get)  -  [Keys](#keys)  -  [Install](#install)  -  [Manual](#manual)**
+### **[▶ Demo](docs/demo.webm)  -  [What you get](#what-you-get)  -  [Keys](#keys)  -  [Install](#install)  -  [Manual](#manual)  -  [Changelog](CHANGELOG.md)**
 
 </div>
 
@@ -26,6 +26,7 @@ One [Quickshell](https://quickshell.outfoxxed.me) process. Hyprland or niri; the
 - **Idle and lock** — dim, lock, DPMS, sleep in-shell. Fingerprint if PAM has it. `Super+P` on both compositors; Hyprland also binds `Super+L` (niri reserves `Mod+L` for focus right).
 - **Night light** — on/off, temperature, and a night/day schedule. hyprsunset on Hyprland, wl-gammarelay-rs on niri (the nix modules install it).
 - **Wallpaper** — still or video. Lock uses a still frame.
+- **Hardened** — session lock stays through logout; PAM sources and destinations are permission-checked and installed atomically; clipboard content never rides process argv; IPC palette/path inputs are validated; config writes are queued, atomic, preserve unknown keys, and never overwrite malformed JSON.
 
 ## Keys
 
@@ -86,6 +87,7 @@ quickshell -p ~/.config/quickshell
 2. [Keys](docs/keys.md) — full binds, bar clicks, launcher prefixes
 3. [Config](docs/config.md) — JSON pins, color, style, wallpaper
 4. [IPC](docs/ipc.md) — all `qs ipc` verbs and properties
+5. [Changelog](CHANGELOG.md) — release history and v3.6 audit hardening
 
 Pins live in `~/.config/tanjun/config.json`. Copy [config.example.json](config.example.json) to start; omit a key and the default stays.
 
@@ -96,7 +98,7 @@ shell/                  one Quickshell process
 compositors/hyprland/   Lua rice
 compositors/niri/       KDL rice
 scripts/setup.sh        link checkout, write stubs, install PAM
-tests/                  bash tests/run.sh
+tests/                  bash tests/run.sh (or python3 tests/run.py)
 ```
 
 ---
