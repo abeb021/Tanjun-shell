@@ -15,8 +15,8 @@ return {
     overlay0Alpha = "5a5650",
     surface2 = "rgb(242424)",
     surface2Alpha = "242424",
-    surface1 = "rgb(191816)",
-    surface1Alpha = "191816",
+    surface1 = "rgb(1e1d1c)",
+    surface1Alpha = "1e1d1c",
     surface0 = "rgb(131211)",
     surface0Alpha = "131211",
     base = "rgb(0a0a0a)",
@@ -26,4 +26,5 @@ return {
     crust = "rgb(050505)",
     crustAlpha = "050505",
     border_primary = "rgb(dc1f3a)",
+    border_primaryAlpha = "dc1f3a",
 }

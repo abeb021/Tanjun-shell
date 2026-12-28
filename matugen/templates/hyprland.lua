@@ -27,4 +27,5 @@ return {
     crust = "rgb({{ colors.surface_dim.default.hex_stripped }})",
     crustAlpha = "{{ colors.surface_dim.default.hex_stripped }}",
     border_primary = "rgb({{ colors.primary.default.hex_stripped }})",
+    border_primaryAlpha = "{{ colors.primary.default.hex_stripped }}",
 }
