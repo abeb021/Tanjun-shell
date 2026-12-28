@@ -15,6 +15,11 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/tanjun"
 QS="$CFG/quickshell"
 STUB="$HYPR/hyprland.lua"
 
+usage() {
+  echo "usage: bash scripts/setup.sh [--hyprland|--niri]"
+  echo "  no flag  pick compositor (tty) or detect from this session"
+}
+
 COMPOSITOR=""
 FORCE_PICK=1
 for arg in "$@"; do
@@ -22,9 +27,13 @@ for arg in "$@"; do
     --niri) COMPOSITOR=niri; FORCE_PICK=0 ;;
     --hyprland|--hypr) COMPOSITOR=hyprland; FORCE_PICK=0 ;;
     -h|--help)
-      echo "usage: bash scripts/setup.sh [--hyprland|--niri]"
-      echo "  no flag  pick compositor (tty) or detect from this session"
+      usage
       exit 0
+      ;;
+    *)
+      echo "unknown option: $arg" >&2
+      usage >&2
+      exit 2
       ;;
   esac
 done
@@ -217,6 +226,9 @@ PKGS_COMMON=(
   yazi
   bluez-utils
   python
+  python-websocket-client
+  libnotify
+  matugen
   ffmpeg
   mpvpaper
   ttf-jetbrains-mono
@@ -232,6 +244,7 @@ PKGS_HYPR=(
 PKGS_NIRI=(
   niri
   swaybg
+  wl-gammarelay-rs
   xwayland-satellite
 )
 
@@ -246,18 +259,37 @@ build_pkgs() {
 
 link() {
   local target="$1" dest="$2"
+  if [[ ! -e "$target" ]]; then
+    echo "error: link target does not exist: $target" >&2
+    return 1
+  fi
   mkdir -p "$(dirname "$dest")"
   if [[ -L "$dest" ]]; then
-    ln -sfn "$target" "$dest"
+    ln -sfn "$target" "$dest" || return 1
     echo "link  $dest -> $target"
     return 0
   fi
   if [[ -e "$dest" ]]; then
-    echo "skip  $dest (exists, not a symlink). Point it at $target yourself or remove it and re-run."
+    echo "error: $dest exists and is not a symlink; move it aside and re-run." >&2
     return 1
   fi
-  ln -sfn "$target" "$dest"
+  ln -sfn "$target" "$dest" || return 1
   echo "link  $dest -> $target"
+}
+
+write_file_atomic() {
+  local dest="$1" tmp
+  mkdir -p "$(dirname "$dest")"
+  tmp="$(mktemp "$(dirname "$dest")/.$(basename "$dest").tmp.XXXXXX")" || return 1
+  if ! cat >"$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  chmod 644 "$tmp"
+  if ! mv -f -- "$tmp" "$dest"; then
+    rm -f "$tmp"
+    return 1
+  fi
 }
 
 pkg_ok() { /usr/bin/pacman -Qq "$1" >/dev/null 2>&1; }
@@ -302,66 +334,117 @@ install_pkgs() {
 }
 
 attach_hypr() {
+  if [[ -L "$STUB" ]]; then
+    echo "error: $STUB is a symlink; refusing to write through it. Remove it or let Home Manager manage it." >&2
+    return 1
+  fi
   mkdir -p "$HYPR/hyprland/themes/wall"
   if [[ -f "$STUB" ]] && ! grep -q "Tanjun" "$STUB"; then
-    cp "$STUB" "$STUB.bak-before-tanjun"
+    if ! write_file_atomic "$STUB.bak-before-tanjun" <"$STUB"; then
+      echo "error: could not back up $STUB" >&2
+      return 1
+    fi
     echo "backup $STUB.bak-before-tanjun (replacing compositor stub)"
   fi
-  cat > "$STUB" <<'EOF'
+  if ! write_file_atomic "$STUB" <<'EOF'
 -- Tanjun. Monitors: ~/.config/hypr/monitors.lua
 local home = os.getenv("HOME") or ""
 local data = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
 dofile(data .. "/tanjun/compositors/hyprland/hyprland.lua")
 EOF
+  then
+    echo "error: could not write $STUB" >&2
+    return 1
+  fi
   echo "wrote $STUB"
 
-  if [[ ! -f "$HYPR/hyprland/active_theme.lua" ]]; then
-    mkdir -p "$HYPR/hyprland"
-    printf '%s\n' 'return "hyprland.themes.dark.monochrome"' > "$HYPR/hyprland/active_theme.lua"
+  local lua="$HYPR/hyprland/active_theme.lua"
+  if [[ ! -e "$lua" && ! -L "$lua" ]]; then
+    if ! write_file_atomic "$lua" <<'EOF'
+return "hyprland.themes.dark.monochrome"
+EOF
+    then
+      echo "error: could not write $lua" >&2
+      return 1
+    fi
   fi
 }
 
 attach_niri() {
   mkdir -p "$NIRI"
   local stub="$NIRI/config.kdl"
+  if [[ -L "$stub" ]]; then
+    echo "error: $stub is a symlink; refusing to write through it. Remove it or let Home Manager manage it." >&2
+    return 1
+  fi
+  link "$ROOT/compositors/niri" "$NIRI/tanjun" || return 1
   if [[ -f "$stub" ]] && ! grep -q "Tanjun" "$stub"; then
-    cp "$stub" "$stub.bak-before-tanjun"
+    if ! write_file_atomic "$stub.bak-before-tanjun" <"$stub"; then
+      echo "error: could not back up $stub" >&2
+      return 1
+    fi
     echo "backup $stub.bak-before-tanjun (replacing compositor stub)"
   fi
-  link "$ROOT/compositors/niri" "$NIRI/tanjun" || true
-  cat > "$stub" <<'EOF'
+  if ! write_file_atomic "$stub" <<'EOF'
 // Tanjun. Outputs: output.kdl
 include "tanjun/config.kdl"
 include "output.kdl"
 EOF
+  then
+    echo "error: could not write $stub" >&2
+    return 1
+  fi
   echo "wrote $stub"
-  if [[ ! -f "$NIRI/output.kdl" ]]; then
-    printf '%s\n' '// Outputs. Settings → screen writes this file.' > "$NIRI/output.kdl"
+  if [[ ! -e "$NIRI/output.kdl" && ! -L "$NIRI/output.kdl" ]]; then
+    if ! write_file_atomic "$NIRI/output.kdl" <<'EOF'
+// Outputs. Settings → screen writes this file.
+EOF
+    then
+      echo "error: could not write $NIRI/output.kdl" >&2
+      return 1
+    fi
     echo "wrote $NIRI/output.kdl"
   fi
   # Seed the palette so niri draws in Tanjun colours before the first theme
   # change; tanjun-paint.py overwrites it on every paint.
   if [[ ! -f "$NIRI/tanjun-colors.kdl" ]]; then
-    python3 "$ROOT/shell/scripts/tanjun-paint.py" dark monochrome >/dev/null 2>&1 || true
+    if ! python3 "$ROOT/shell/scripts/tanjun-paint.py" colors dark monochrome --niri >/dev/null; then
+      echo "error: could not seed $NIRI/tanjun-colors.kdl" >&2
+      return 1
+    fi
+    if [[ ! -f "$NIRI/tanjun-colors.kdl" ]]; then
+      echo "error: $NIRI/tanjun-colors.kdl was not written" >&2
+      return 1
+    fi
     echo "wrote $NIRI/tanjun-colors.kdl"
   fi
 }
 
 attach() {
-  mkdir -p "$STATE"
-  link "$ROOT" "$DATA" || true
-  link "$DATA/shell" "$QS" || true
+  mkdir -p "$STATE" "$CFG/tanjun"
+  if ! python3 "$ROOT/shell/scripts/tanjun-pam.py" install "$ROOT/shell/pam" "$CFG/tanjun/pam" >/dev/null; then
+    echo "error: could not install PAM into $CFG/tanjun/pam (refusing group/world-writable files)" >&2
+    return 1
+  fi
+  link "$ROOT" "$DATA" || return 1
+  link "$DATA/shell" "$QS" || return 1
 
-  if [[ ! -f "$STATE/state.json" ]]; then
-    printf '%s\n' '{"kind":"dark","name":"monochrome"}' > "$STATE/state.json"
+  if [[ ! -e "$STATE/state.json" && ! -L "$STATE/state.json" ]]; then
+    if ! write_file_atomic "$STATE/state.json" <<'EOF'
+{"kind":"dark","name":"monochrome"}
+EOF
+    then
+      echo "error: could not write $STATE/state.json" >&2
+      return 1
+    fi
   fi
 
   chmod +x "$ROOT/scripts/"*.sh "$ROOT/compositors/hyprland/scripts/"*.sh "$ROOT/compositors/niri/scripts/"*.sh "$ROOT/shell/scripts/"*.sh 2>/dev/null || true
 
   if [[ "$COMPOSITOR" == niri ]]; then
-    attach_niri
+    attach_niri || return 1
   else
-    attach_hypr
+    attach_hypr || return 1
   fi
 }
 
@@ -370,7 +453,7 @@ pick_compositor
 COMPOSITOR="${COMPOSITOR:-$(detect_compositor)}"
 build_pkgs
 install_pkgs
-attach
+attach || exit 1
 echo
 echo "attached"
 echo "  desktop    $DATA"

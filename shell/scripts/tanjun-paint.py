@@ -12,19 +12,26 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HOME = Path.home()
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
-STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "tanjun"
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "tanjun"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME / ".config"))
+STATE = Path(os.environ.get("XDG_STATE_HOME") or (HOME / ".local/state")) / "tanjun"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or (HOME / ".cache")) / "tanjun"
 PID_FILE = STATE / "wall.pids"
 SLUG = re.compile(r"^[a-z0-9_-]+$")
 EXTS = ("png", "jpg", "jpeg", "webp", "bmp", "gif")
 VIDEO_EXTS = ("mp4", "webm", "mkv", "mov", "m4v")
 MPV_OPTS = "no-audio --loop-file=inf --hwdec=auto --panscan=1.0 --no-osc --osd-level=0 --no-input-default-bindings"
+EXPECTED_PROCS = {
+    "mpvpaper": "mpvpaper",
+    "swaybg": "swaybg",
+    "hyprpaper": "hyprpaper",
+}
 
 
 def on_niri() -> bool:
@@ -44,6 +51,44 @@ def slug(value: str, fallback: str = "monochrome") -> str:
     return fallback
 
 
+def atomic_write(path: Path, text: str, *, mkdir: bool = False) -> None:
+    """Write a file through a same-directory temp file and os.replace.
+
+    Follow symlinks so a user-managed link keeps pointing at its target instead
+    of being replaced by a regular file. Modes are kept when the target exists.
+    """
+    target = path
+    if path.is_symlink():
+        try:
+            target = path.resolve(strict=False)
+        except (OSError, RuntimeError):
+            target = path
+    if mkdir:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        mode = stat.S_IMODE(target.stat().st_mode)
+    except OSError:
+        mode = 0o644
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{target.name}.",
+        suffix=".tmp",
+        dir=str(target.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp_name, mode)
+        os.replace(tmp_name, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def wall_dirs() -> list[Path]:
     own = STATE / "walls"
     legacy = CONFIG / "hypr/assets/wallpapers"
@@ -55,26 +100,90 @@ def wall_dirs() -> list[Path]:
     return out or [own]
 
 
+def _proc_comm(pid: int) -> str | None:
+    try:
+        return Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+
+
+def _proc_running(pid: int) -> bool:
+    try:
+        text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    end = text.rfind(")")
+    if end >= 0:
+        rest = text[end + 1 :].split()
+        if rest and rest[0] in ("Z", "X"):
+            return False
+    return True
+
+
+def _matches_expected(key: str, pid: int) -> bool:
+    if pid <= 1 or not _proc_running(pid):
+        return False
+    comm = _proc_comm(pid)
+    if not comm:
+        return False
+    expected = EXPECTED_PROCS.get(key, key)
+    if comm == expected:
+        return True
+    # NixOS binary wrappers exec as `.name-wrapped`, which the kernel truncates
+    # to 15 characters in /proc/<pid>/comm.
+    wrapped = f".{expected}-wrapped"
+    return comm == wrapped or (comm.startswith(f".{expected}-") and wrapped.startswith(comm))
+
+
 def _load_pids() -> dict:
     try:
-        data = json.loads(PID_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError, TypeError):
+        raw_text = PID_FILE.read_text(encoding="utf-8")
+    except OSError:
         return {}
+    changed = False
+    try:
+        raw = json.loads(raw_text)
+    except (ValueError, TypeError):
+        raw = {}
+        changed = True
+    if not isinstance(raw, dict):
+        raw = {}
+        changed = True
+    live: dict = {}
+    for key, value in raw.items():
+        if not isinstance(key, str):
+            changed = True
+            continue
+        try:
+            pid = int(value)
+        except (TypeError, ValueError):
+            changed = True
+            continue
+        if _matches_expected(key, pid):
+            live[key] = pid
+        else:
+            changed = True
+    if changed:
+        try:
+            _save_pids(live)
+        except OSError:
+            pass
+    return live
 
 
 def _save_pids(data: dict) -> None:
-    STATE.mkdir(parents=True, exist_ok=True)
-    PID_FILE.write_text(json.dumps(data), encoding="utf-8")
+    atomic_write(PID_FILE, json.dumps(data), mkdir=True)
 
 
 def _kill_pid(key: str, sig: int = signal.SIGTERM) -> None:
     data = _load_pids()
-    pid = data.pop(key, None)
-    if pid:
+    if key not in data:
+        return
+    pid = data.pop(key)
+    if _matches_expected(key, pid):
         try:
-            os.kill(int(pid), sig)
-        except (OSError, ValueError, TypeError):
+            os.kill(pid, sig)
+        except OSError:
             pass
     _save_pids(data)
 
@@ -82,33 +191,36 @@ def _kill_pid(key: str, sig: int = signal.SIGTERM) -> None:
 def _signal_pid(key: str, sig: int) -> None:
     data = _load_pids()
     pid = data.get(key)
-    if not pid:
+    if pid is None:
         return
-    try:
-        os.kill(int(pid), sig)
-    except (OSError, ValueError, TypeError):
-        data.pop(key, None)
-        _save_pids(data)
+    if _matches_expected(key, pid):
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            data.pop(key, None)
+            _save_pids(data)
+        return
+    data.pop(key, None)
+    _save_pids(data)
 
 
 def _remember(key: str, pid: int) -> None:
     data = _load_pids()
-    data[key] = pid
+    data[key] = int(pid)
     _save_pids(data)
 
 
 def pin_wall(wall: Path) -> None:
-    STATE.mkdir(parents=True, exist_ok=True)
-    (STATE / "wall").write_text(str(wall) + "\n")
+    atomic_write(STATE / "wall", str(wall) + "\n", mkdir=True)
 
 
 def rewrite_line(path: Path, pattern: str, repl: str) -> bool:
     if not path.is_file():
         return False
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     new, n = re.subn(pattern, repl, text, count=1, flags=re.M)
     if n and new != text:
-        path.write_text(new)
+        atomic_write(path, new)
         return True
     return False
 
@@ -116,12 +228,12 @@ def rewrite_line(path: Path, pattern: str, repl: str) -> bool:
 def current_wall() -> Path | None:
     pin = STATE / "wall"
     if pin.is_file():
-        p = Path(pin.read_text().strip()).expanduser()
+        p = Path(pin.read_text(encoding="utf-8").strip()).expanduser()
         if p.is_file():
             return p
     conf = CONFIG / "hypr/hyprpaper.conf"
     if conf.is_file():
-        for line in conf.read_text().splitlines():
+        for line in conf.read_text(encoding="utf-8").splitlines():
             m = re.match(r"\s*path\s*=\s*(.+)", line)
             if not m:
                 continue
@@ -161,41 +273,53 @@ def paint_kitty(kind: str, name: str) -> None:
         r"include themes/[^/\s]+/[^\s]+\.conf",
         f"include themes/{kind}/{name}.conf",
     )
-    subprocess.run(["pkill", "-USR1", "-x", "kitty"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pkill = shutil.which("pkill")
+    if pkill is not None:
+        subprocess.run([pkill, "-USR1", "-x", "kitty"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def paint_hypr(kind: str, name: str) -> None:
-    if on_niri():
-        paint_niri(kind, name)
-        return
-    point_theme(slug(kind, "dark"), slug(name, "monochrome"))
+    kind = slug(kind, "dark")
+    name = slug(name, "monochrome")
+    point_theme(kind, name)
+    # Keep niri's colour strip current too, so a multiboot user does not find
+    # the other compositor on a stale palette.
+    paint_niri(kind, name)
 
 
 def point_theme(kind: str, name: str) -> None:
     """Point Hyprland at a theme table and ask it to re-read.
 
-    niri has no pointer file: its colours go to tanjun-colors.kdl instead.
+    niri has no pointer file: its colours go to tanjun-colors.kdl instead. The
+    pointer is updated regardless of the running compositor (so both sessions
+    agree); only a live Hyprland gets the hyprctl reload.
     """
+    kind = slug(kind, "dark")
+    name = slug(name, "monochrome")
     lua = CONFIG / "hypr/hyprland/active_theme.lua"
-    if lua.is_file():
-        lua.write_text(f'return "hyprland.themes.{kind}.{name}"\n')
-    subprocess.run(["hyprctl", "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    atomic_write(lua, f'return "hyprland.themes.{kind}.{name}"\n', mkdir=True)
+    if not on_niri():
+        hyprctl = shutil.which("hyprctl")
+        if hyprctl is not None:
+            subprocess.run([hyprctl, "reload"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def paint_niri(kind: str, name: str) -> None:
+def paint_niri(kind: str, name: str) -> bool:
     """Write the strip of layout niri redraws from the active palette.
 
     niri has no pointer file like Hyprland's active_theme.lua, so the colours
     land in ~/.config/niri/tanjun-colors.kdl, which the clone's layout.kdl
     includes after its own defaults. Repeated nodes merge, so this block wins.
     """
+    kind = slug(kind, "dark")
+    name = slug(name, "monochrome")
     preset = preset_colors(kind, name)
     if preset is None:
-        return
+        return False
     bg = parse_rgb(preset.get("bg", "#1b1b1f"))
     surf = parse_rgb(preset.get("surface", "#252525"))
     acc = parse_rgb(preset.get("accent", "#e0e0e0"))
-    (CONFIG / "niri/tanjun-colors.kdl").write_text(
+    text = (
         "// Generated by tanjun-paint.py. Edit the Tanjun theme instead.\n"
         "layout {\n"
         f'    background-color "{hexc(bg)}"\n'
@@ -208,6 +332,8 @@ def paint_niri(kind: str, name: str) -> None:
         "    }\n"
         "}\n"
     )
+    atomic_write(CONFIG / "niri/tanjun-colors.kdl", text, mkdir=True)
+    return True
 
 
 def preset_colors(kind: str, name: str) -> dict | None:
@@ -245,8 +371,8 @@ def parse_rgb(h: str) -> tuple[int, int, int]:
 
 
 def paint_lock(kind: str, name: str) -> None:
-    if on_niri():
-        return
+    kind = slug(kind, "dark")
+    name = slug(name, "monochrome")
     rewrite_line(
         CONFIG / "hypr/hyprlock.conf",
         r"source = \$HOME/\.config/hypr/hyprlockThemes/[^/\s]+/[^\s]+\.conf",
@@ -307,28 +433,76 @@ def start_video(wall: Path) -> None:
     _remember("mpvpaper", p.pid)
 
 
-def write_hyprpaper(wall: Path) -> None:
-    home = str(HOME)
+def _hyprpaper_shown(wall: Path) -> str:
     raw = str(wall)
+    if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        raise ValueError("wallpaper path contains control characters")
+    home = str(HOME)
     shown = f"~{raw[len(home):]}" if raw.startswith(home + os.sep) else raw
+    if any(ord(c) < 32 or ord(c) == 127 for c in shown):
+        raise ValueError("wallpaper path contains control characters")
+    return shown
+
+
+def write_hyprpaper(wall: Path) -> None:
+    shown = _hyprpaper_shown(wall)
     conf = CONFIG / "hypr/hyprpaper.conf"
     if not conf.is_file():
+        atomic_write(
+            conf,
+            f"preload = {shown}\n"
+            "wallpaper {\n"
+            f"    path = {shown}\n"
+            "}\n",
+            mkdir=True,
+        )
         return
-    lines = conf.read_text().splitlines(True)
-    out = []
+    text = conf.read_text(encoding="utf-8")
+    lines = text.splitlines(True)
+    out: list[str] = []
     in_block = False
+    block_path = False
+    preload_seen = False
+    blocks = 0
     for line in lines:
-        if re.match(r"^preload\s*=", line):
-            line = f"preload = {shown}\n"
-        if re.match(r"^wallpaper\s*\{", line):
+        if re.match(r"^\s*preload\s*=", line):
+            if not preload_seen:
+                out.append(f"preload = {shown}\n")
+                preload_seen = True
+            continue
+        if re.match(r"^\s*wallpaper\s*\{", line):
             in_block = True
-        elif in_block and re.match(r"^\s*path\s*=", line):
-            indent = re.match(r"^(\s*)", line).group(1)
-            line = f"{indent}path = {shown}\n"
-        if in_block and line.strip() == "}":
-            in_block = False
+            block_path = False
+            blocks += 1
+            out.append(line)
+            continue
+        if in_block:
+            if re.match(r"^\s*path\s*=", line):
+                if not block_path:
+                    indent = re.match(r"^(\s*)", line).group(1)
+                    eol = "\n" if line.endswith("\n") else ""
+                    out.append(f"{indent}path = {shown}{eol}")
+                    block_path = True
+                continue
+            if line.strip() == "}":
+                if not block_path:
+                    out.append(f"    path = {shown}\n")
+                    block_path = True
+                in_block = False
+                out.append(line)
+                continue
         out.append(line)
-    conf.write_text("".join(out))
+    if not preload_seen:
+        out.insert(0, f"preload = {shown}\n")
+    if blocks == 0:
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"
+        out.append("wallpaper {\n")
+        out.append(f"    path = {shown}\n")
+        out.append("}\n")
+    new = "".join(out)
+    if new != text:
+        atomic_write(conf, new)
 
 
 def start_still(wall: Path) -> None:
@@ -348,15 +522,17 @@ def start_still(wall: Path) -> None:
         )
         _remember("swaybg", p.pid)
         return
+    try:
+        write_hyprpaper(wall)
+    except ValueError as e:
+        print(f"tanjun-paint: {e}", file=sys.stderr)
+        return
     if shutil.which("hyprpaper") is None:
         print("tanjun-paint: hyprpaper not found, wallpaper not drawn", file=sys.stderr)
         return
-    write_hyprpaper(wall)
     conf = CONFIG / "hypr/hyprpaper.conf"
     _kill_pid("hyprpaper")
-    cmd = ["hyprpaper"]
-    if conf.is_file():
-        cmd.extend(["--config", str(conf)])
+    cmd = ["hyprpaper", "--config", str(conf)]
     p = subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
@@ -415,6 +591,27 @@ def fallback_pal(wall: Path, still: Path) -> dict:
 MATUGEN_DIR = Path(__file__).resolve().parent.parent.parent / "matugen"
 
 
+def _sync_matugen_compositor() -> None:
+    """Mirror matugen's default ~/.config strip to the XDG config root."""
+    if on_niri():
+        src = HOME / ".config/niri/tanjun-colors.kdl"
+        dst = CONFIG / "niri/tanjun-colors.kdl"
+    else:
+        src = HOME / ".config/hypr/hyprland/themes/wall/wall.lua"
+        dst = CONFIG / "hypr/hyprland/themes/wall/wall.lua"
+    try:
+        text = src.read_text(encoding="utf-8")
+    except OSError:
+        try:
+            text = dst.read_text(encoding="utf-8")
+        except OSError:
+            return
+    try:
+        atomic_write(dst, text, mkdir=True)
+    except OSError:
+        pass
+
+
 def matugen_palette(still: Path) -> dict | None:
     """Derive the palette from the wallpaper with matugen.
 
@@ -439,13 +636,27 @@ def matugen_palette(still: Path) -> dict | None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    if run.returncode != 0 or not out.is_file():
+    if run.returncode != 0:
+        return None
+    src = out
+    if not src.is_file():
+        alt = HOME / ".local/state/tanjun/palette.json"
+        if alt.is_file():
+            try:
+                atomic_write(out, alt.read_text(encoding="utf-8"), mkdir=True)
+            except OSError:
+                pass
+            src = out if out.is_file() else alt
+    if not src.is_file():
         return None
     try:
-        pal = json.loads(out.read_text(encoding="utf-8"))
-    except ValueError:
+        pal = json.loads(src.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
-    return pal if pal.get("accent") else None
+    if not isinstance(pal, dict) or not pal.get("accent"):
+        return None
+    _sync_matugen_compositor()
+    return pal
 
 
 def pal_from(wall: Path) -> dict:
@@ -460,6 +671,30 @@ def point_wall() -> None:
     """Point the compositor at the wall colours matugen just wrote."""
     if not on_niri():
         point_theme("wall", "wall")
+
+
+def cmd_colors(kind: str = "dark", name: str = "monochrome") -> bool:
+    """Write only niri's colour strip for a preset (setup/HM seed)."""
+    kind = slug(kind, "dark")
+    name = slug(name, "monochrome")
+    if not paint_niri(kind, name):
+        print(f"tanjun-paint: unknown theme {kind}/{name}", file=sys.stderr)
+        return False
+    return True
+
+
+def _saved_preset() -> tuple[str, str] | None:
+    for path in (STATE / "state.json", CONFIG / "tanjun/state.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        kind = slug(str(data.get("kind") or "dark"), "dark")
+        name = slug(str(data.get("name") or "monochrome"), "monochrome")
+        return kind, name
+    return None
 
 
 def cmd_sample() -> None:
@@ -492,6 +727,12 @@ def cmd_wall(path: str) -> None:
 
 
 def cmd_restore() -> None:
+    if on_niri():
+        saved = _saved_preset()
+        if saved is not None:
+            kind, name = saved
+            if kind != "wall" and name != "wall":
+                paint_niri(kind, name)
     wall = current_wall()
     if wall is not None:
         apply_wall_file(wall)
@@ -544,6 +785,13 @@ def main() -> None:
         return
     if args[0] == "resume":
         _signal_pid("mpvpaper", signal.SIGCONT)
+        return
+    if args[0] in ("colors", "paint-colors"):
+        rest = [a for a in args[1:] if not a.startswith("--")]
+        kind = rest[0] if len(rest) > 0 else "dark"
+        name = rest[1] if len(rest) > 1 else "monochrome"
+        if not cmd_colors(kind, name):
+            sys.exit(1)
         return
     if args[0] == "set" and len(args) > 1:
         cmd_set(args[1])

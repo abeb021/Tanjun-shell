@@ -66,6 +66,18 @@ HostBase {
         winDebounce.restart();
     }
 
+    function refreshWorkspaces() {
+        if (!live)
+            return;
+        refreshDebounce.restart();
+    }
+
+    function refreshLayouts() {
+        if (!live)
+            return;
+        layoutsDebounce.restart();
+    }
+
     function setDpms(on) {
         Quickshell.execDetached(["niri", "msg", "action", on ? "power-on-monitors" : "power-off-monitors"]);
     }
@@ -249,21 +261,34 @@ HostBase {
                 ingestWindowOcc(ev.WindowsChanged.windows);
             if (ev.WindowsChanged || ev.WindowOpenedOrChanged || ev.WindowClosed)
                 root.refreshWindows();
-            if (ev.WindowOpenedOrChanged || ev.WindowClosed || (ev.WorkspaceActivated && ev.WorkspaceActivated.focused)) {
-                refreshProc.running = false;
-                Qt.callLater(() => {
-                    refreshProc.running = true;
-                });
-            }
+            if (ev.WindowOpenedOrChanged || ev.WindowClosed || (ev.WorkspaceActivated && ev.WorkspaceActivated.focused))
+                root.refreshWorkspaces();
             if (ev.KeyboardLayoutsChanged && ev.KeyboardLayoutsChanged.keyboard_layouts)
                 ingestLayouts(ev.KeyboardLayoutsChanged.keyboard_layouts);
-            if (ev.KeyboardLayoutSwitched) {
-                layoutsProc.running = false;
-                Qt.callLater(() => {
-                    layoutsProc.running = true;
-                });
-            }
+            if (ev.KeyboardLayoutSwitched)
+                root.refreshLayouts();
         } catch (e) {}
+    }
+
+    function niriModeRate(raw) {
+        const n = Number(raw);
+        if (!(n > 0))
+            return `${raw || ""}`;
+        // niri reports refresh_rate in millihertz (60002 -> 60.002 Hz).
+        const hz = n > 1000 ? n / 1000 : n;
+        return `${Math.round(hz * 1000) / 1000}`;
+    }
+
+    function niriModeText(width, height, rate) {
+        return `${width}x${height}@${niriModeRate(rate)}`;
+    }
+
+    function normalizeNiriMode(mode) {
+        const s = `${mode || ""}`;
+        const hit = s.match(/^(\d+)x(\d+)@(\d+(?:\.\d+)?)(?:Hz)?$/i);
+        if (!hit)
+            return s;
+        return `${hit[1]}x${hit[2]}@${niriModeRate(hit[3])}`;
     }
 
     function parseMonitors(text) {
@@ -280,7 +305,7 @@ HostBase {
                 const av = m.modes || [];
                 for (let j = 0; j < av.length; j++) {
                     const md = av[j];
-                    modes.push(`${md.width}x${md.height}@${md.refresh_rate}`);
+                    modes.push(niriModeText(md.width, md.height, md.refresh_rate));
                 }
                 const idx = Number(m.current_mode);
                 const cur = (idx >= 0 && idx < av.length) ? av[idx] : (av[0] || {});
@@ -291,7 +316,7 @@ HostBase {
                     width: Math.round(cur.width || logical.width || 0),
                     height: Math.round(cur.height || logical.height || 0),
                     scale: Number(logical.scale) || 1,
-                    mode: `${cur.width}x${cur.height}@${cur.refresh_rate}`,
+                    mode: niriModeText(cur.width, cur.height, cur.refresh_rate),
                     modes: modes,
                     x: Number(logical.x) || 0,
                     y: Number(logical.y) || 0,
@@ -326,7 +351,7 @@ HostBase {
             }
             Quickshell.execDetached(["niri", "msg", "output", name, "on"]);
             const sc = Number(row.scale) || 1;
-            const mode = `${row.mode || ""}`;
+            const mode = normalizeNiriMode(row.mode);
             Quickshell.execDetached(["niri", "msg", "output", name, "scale", `${sc}`]);
             if (mode.length)
                 Quickshell.execDetached(["niri", "msg", "output", name, "mode", mode]);
@@ -351,7 +376,7 @@ HostBase {
                 body += "}\n\n";
                 continue;
             }
-            body += `    mode "${kdlStr(r.mode)}"\n`;
+            body += `    mode "${kdlStr(normalizeNiriMode(r.mode))}"\n`;
             body += `    scale ${Number(r.scale) || 1}\n`;
             body += `    position x=${Math.round(r.x)} y=${Math.round(r.y)}\n`;
             body += "}\n\n";
@@ -438,6 +463,30 @@ HostBase {
         interval: 50
         repeat: false
         onTriggered: root.pullWindows()
+    }
+
+    Timer {
+        id: refreshDebounce
+        interval: 50
+        repeat: false
+        onTriggered: {
+            refreshProc.running = false;
+            Qt.callLater(() => {
+                refreshProc.running = true;
+            });
+        }
+    }
+
+    Timer {
+        id: layoutsDebounce
+        interval: 50
+        repeat: false
+        onTriggered: {
+            layoutsProc.running = false;
+            Qt.callLater(() => {
+                layoutsProc.running = true;
+            });
+        }
     }
 
     Process {
