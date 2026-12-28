@@ -35,7 +35,6 @@ Column {
     BarText {
         text: Config.theme.sampleWall ? "pick a wall and pull colors" : "pick a wall, keep this palette"
         px: 11
-        family: Config.defaultFontUi
         color: Theme.fgSub
         width: parent.width
         wrapMode: Text.Wrap

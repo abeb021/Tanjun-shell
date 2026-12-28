@@ -31,6 +31,15 @@ Scope {
                 // A menu is open somewhere: the whole output turns into the bar
                 // surface so a click anywhere dismisses it, on every screen.
                 readonly property bool menuOpen: UiMode.popout.length > 0
+                // Only the screen that owns the open menu takes keyboard focus;
+                // the other screens still receive pointer input for click-away,
+                // but must not steal the keyboard from their focused window.
+                readonly property bool popoutHere: {
+                    const want = UiMode.popoutScreen;
+                    if (!want.length)
+                        return Compositor.isScreenFocused(barWin.screen);
+                    return !!barWin.screen && `${barWin.screen.name}` === want;
+                }
 
                 WlrLayershell.namespace: "tanjun-bar"
                 WlrLayershell.layer: WlrLayer.Top
@@ -69,7 +78,7 @@ Scope {
 
                 KeyPrime {
                     id: menuKeys
-                    open: barWin.menuOpen
+                    open: barWin.menuOpen && barWin.popoutHere
                 }
 
                 IdleInhibitor {
@@ -227,7 +236,9 @@ Scope {
                         width: barWin.vertical ? Theme.barRule : (barStrip.cutting ? Math.max(0, UiMode.menuSpanFrom) : parent.width)
                         height: barWin.vertical ? (barStrip.cutting ? Math.max(0, UiMode.menuSpanFrom) : parent.height) : Theme.barRule
                         x: barWin.vertical ? (barWin.edge === "right" ? 0 : parent.width - width) : 0
-                        visible: !barStrip.cutting || !barStrip.ruleEndsAtMenu
+                        // The stretch before the menu stays visible even when
+                        // the menu reaches the screen edge; only the after-menu
+                        // sliver is dropped in that case.
                         // The rule sits on the strip's last row. A fractional output
                         // scale (1.2 here) puts that row on a half pixel of the
                         // physical grid, and Qt then smears the hairline over two

@@ -80,7 +80,6 @@ Item {
                     width: parent.width
                     text: root.current.length ? root.current : "Default"
                     px: 13
-                    family: Config.defaultFontUi
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     color: root.current.length ? Theme.fg : Theme.fgSub
@@ -100,7 +99,7 @@ Item {
                     anchors.centerIn: parent
                     text: root.preview
                     px: 15
-                    family: root.current.length ? root.current : Config.defaultFontUi
+                    family: root.current.length ? root.current : Theme.fontFor(root.preview)
                     color: Theme.fg
                 }
             }
@@ -122,14 +121,13 @@ Item {
                 text: "Search fonts…"
                 sub: true
                 px: 12
-                family: Config.defaultFontUi
             }
 
             TextInput {
                 id: q
                 anchors.fill: parent
                 anchors.margins: 8
-                font.family: Config.defaultFontUi
+                font.family: Theme.fontFor(text)
                 font.pixelSize: 12
                 color: Theme.fg
                 clip: true
@@ -179,7 +177,6 @@ Item {
                 anchors.rightMargin: 10
                 text: modelData
                 px: 12
-                family: Config.defaultFontUi
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 color: modelData === root.current ? Theme.accent : Theme.fg

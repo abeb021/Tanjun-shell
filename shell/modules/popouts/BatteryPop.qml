@@ -38,7 +38,6 @@ Face {
                 anchors.verticalCenter: parent.verticalCenter
                 text: `${Battery.percent}%`
                 px: 26
-                family: Config.defaultFontUi
                 color: Battery.percent <= 15 ? Theme.critical : Theme.fg
             }
         }

@@ -208,7 +208,6 @@ Rectangle {
         anchors.bottomMargin: 8
         text: `pop ${Motion.pop} · panel ${Motion.panel} · toast ${Motion.slow} ms · ${Motion.speedPct}%`
         px: 10
-        family: Config.defaultFontUi
         color: Theme.fgSub
     }
 
@@ -219,7 +218,6 @@ Rectangle {
         anchors.bottomMargin: 8
         text: root.playing ? "replay" : "…"
         px: 10
-        family: Config.defaultFontUi
         color: Theme.accent
     }
 }

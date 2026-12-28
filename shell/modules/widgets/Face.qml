@@ -17,10 +17,6 @@ Rectangle {
     // Which side the surface is attached to. Popups hang off the bar, so that is
     // the bar's edge; anything else attaches at the top as before.
     readonly property string attachEdge: (attach && job === "pop") ? Theme.barEdge : "top"
-    property bool ticks: (job === "plane" && Theme.tick) || (job === "pop" && Theme.tickPops)
-
-    readonly property int tickLen: job === "plane" ? Theme.tickPlane : Theme.tickPop
-    readonly property int tickPad: job === "plane" ? Theme.tickPad : 8
 
     color: (frosted && Theme.glass) ? Theme.glassSurface : ((attach || job === "plane" || job === "strip") ? Theme.bg : Theme.surface)
     // A free card is outlined on all four sides by its own border. An attached
@@ -69,24 +65,5 @@ Rectangle {
         anchors.bottomMargin: root.attachEdge === "bottom" ? -bleed : 0
         anchors.leftMargin: root.attachEdge === "left" ? -bleed : 0
         anchors.rightMargin: root.attachEdge === "right" ? -bleed : 0
-    }
-
-    // Corner marks. Only the top-right and bottom-left pair is drawn: on a
-    // square card all four read as a picture frame, while two opposite corners
-    // read as registration marks.
-    Repeater {
-        model: root.ticks ? [Item.TopRight, Item.BottomLeft] : []
-        Rectangle {
-            required property var modelData
-            z: 8
-            width: modelData === Item.TopRight ? root.tickLen : Theme.tickArm
-            height: modelData === Item.TopRight ? Theme.tickArm : root.tickLen
-            color: Theme.accent
-            anchors.top: modelData === Item.TopRight ? parent.top : undefined
-            anchors.right: modelData === Item.TopRight ? parent.right : undefined
-            anchors.bottom: modelData === Item.BottomLeft ? parent.bottom : undefined
-            anchors.left: modelData === Item.BottomLeft ? parent.left : undefined
-            anchors.margins: root.tickPad
-        }
     }
 }

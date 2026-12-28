@@ -46,7 +46,6 @@ Rectangle {
         text: root.glyph ? root.icon : root.label
         icon: root.glyph
         px: root.glyph ? 12 : 9
-        family: root.glyph ? "" : Config.defaultFontUi
         font.letterSpacing: root.glyph ? 0 : 1
         color: root.danger ? Theme.critical : (root.active ? Theme.accent : Theme.fg)
     }

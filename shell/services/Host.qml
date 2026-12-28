@@ -39,8 +39,17 @@ Singleton {
     // being open.
     property bool menuOpen: false
     // The bar readout is visible at all times, so it asks for the sampler too and
-    // the numbers stay live without a menu being open.
-    property bool barReading: false
+    // the numbers stay live without a menu being open. Each bar button instance
+    // registers itself; a count keeps one screen tearing down from turning the
+    // readout off while another bar is still alive.
+    property int _barReaders: 0
+    readonly property bool barReading: _barReaders > 0
+    function addBarReader() {
+        _barReaders += 1;
+    }
+    function removeBarReader() {
+        _barReaders = Math.max(0, _barReaders - 1);
+    }
     readonly property bool testHost: `${Quickshell.env("TANJUN_TEST") || ""}` === "1"
     // "ticking" is the public name for "the shell wants host numbers right now",
     // which is what the sidebar, the system page and the load menu each turn on.

@@ -43,7 +43,6 @@ Column {
         visible: !(Config.clock.zones && Config.clock.zones.length)
         text: (Config.localLabel || "local") + "  ·  AUTO"
         px: 11
-        family: Config.defaultFontUi
         color: Theme.fgSub
         font.letterSpacing: 1
     }
@@ -60,7 +59,6 @@ Column {
             BarText {
                 text: "REMOVE"
                 px: 9
-                family: Config.defaultFontUi
                 font.letterSpacing: 1
                 color: Theme.critical
             }

@@ -16,8 +16,8 @@ BarButton {
 
     // The bar is the only reader that is always on screen, so it keeps the
     // sampler awake instead of waiting for the menu to be opened.
-    Component.onCompleted: Host.barReading = true
-    Component.onDestruction: Host.barReading = false
+    Component.onCompleted: Host.addBarReader()
+    Component.onDestruction: Host.removeBarReader()
 
     readonly property color ramColor: Host.ramRatio >= 0.9 ? Theme.critical : (Host.ramRatio >= 0.75 ? Theme.warning : Theme.fg)
 

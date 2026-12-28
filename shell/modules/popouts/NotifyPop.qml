@@ -80,7 +80,6 @@ Face {
                 BarText {
                     text: modelData.summary || modelData.appName
                     px: 12
-                    family: Config.defaultFontUi
                     width: parent.width
                     elide: Text.ElideRight
                 }
@@ -88,7 +87,6 @@ Face {
                     visible: `${modelData.body || ""}`.length > 0
                     text: modelData.body || ""
                     px: 11
-                    family: Config.defaultFontUi
                     color: Theme.fgSub
                     width: parent.width
                     wrapMode: Text.Wrap
@@ -103,7 +101,6 @@ Face {
                             required property var modelData
                             text: modelData.text
                             px: 9
-                            family: Config.defaultFontUi
                             font.letterSpacing: 1
                             color: Theme.accent
                             MouseArea {
@@ -141,7 +138,6 @@ Face {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: UiMode.dnd ? "DND" : "EMPTY"
                     px: 10
-                    family: Config.defaultFontUi
                     font.letterSpacing: 1
                     color: Theme.fgSub
                 }

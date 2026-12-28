@@ -31,7 +31,6 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.status
             px: 9
-            family: Config.defaultFontUi
             font.letterSpacing: 1
             color: Theme.fgSub
         }

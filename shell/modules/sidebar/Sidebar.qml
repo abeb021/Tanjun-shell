@@ -464,8 +464,9 @@ OverlayHost {
                                 icon: "󰃠"
                                 width: parent.width
                                 label: "light"
-                                value: Backlight.percent + "%"
-                                ratio: Backlight.percent / 100
+                                value: Backlight.percent < 0 ? "—" : Backlight.percent + "%"
+                                ratio: Backlight.percent < 0 ? 0 : Backlight.percent / 100
+                                interactive: Backlight.percent >= 0
                                 onMoved: v => Backlight.setPercent(v * 100)
                             }
                             Meter {
@@ -576,28 +577,29 @@ OverlayHost {
                         }
                     }
                 }
-            WheelScroll {
-                anchors.fill: flick
-                flick: flick
-                visible: win.open
-            }
-        }
+                WheelScroll {
+                    anchors.fill: flick
+                    flick: flick
+                    visible: win.open && !UiMode.wallsOpen
+                    enabled: win.open && !UiMode.wallsOpen
+                }
 
-            Loader {
-                id: wallLoad
-                anchors.fill: parent
-                active: UiMode.wallsOpen
-                source: "file://" + Quickshell.shellDir + "/modules/sidebar/WallPick.qml"
-                onLoaded: {
-                    item.anchors.fill = wallLoad;
-                    item.open = Qt.binding(() => UiMode.wallsOpen);
-                    item.canceled.connect(() => {
-                        UiMode.wallsOpen = false;
-                    });
-                    item.picked.connect(path => {
-                        UiMode.wallsOpen = false;
-                        Theme.setWallpaper(path);
-                    });
+                Loader {
+                    id: wallLoad
+                    anchors.fill: parent
+                    active: UiMode.wallsOpen
+                    source: "file://" + Quickshell.shellDir + "/modules/sidebar/WallPick.qml"
+                    onLoaded: {
+                        item.anchors.fill = wallLoad;
+                        item.open = Qt.binding(() => UiMode.wallsOpen);
+                        item.canceled.connect(() => {
+                            UiMode.wallsOpen = false;
+                        });
+                        item.picked.connect(path => {
+                            UiMode.wallsOpen = false;
+                            Theme.setWallpaper(path);
+                        });
+                    }
                 }
             }
         }

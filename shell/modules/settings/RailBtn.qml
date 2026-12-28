@@ -45,7 +45,6 @@ Rectangle {
         BarText {
             text: modelData.label
             px: 12
-            family: Config.defaultFontUi
             color: root.current ? Theme.fg : Theme.fgSub
         }
     }

@@ -30,7 +30,6 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.title
             px: 10
-            family: Config.defaultFontUi
             font.letterSpacing: 1
             color: Theme.fgSub
         }
@@ -39,7 +38,6 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.hint
             px: 9
-            family: Config.defaultFontUi
             color: Theme.fgSub
         }
     }

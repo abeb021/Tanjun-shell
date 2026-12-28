@@ -34,10 +34,15 @@ Singleton {
 
     readonly property var networks: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
 
+    readonly property bool testHost: `${Quickshell.env("TANJUN_TEST") || ""}` === "1"
+
     // One scan at startup so the menu already has rows the first time it opens:
     // the radio only scans while something watches it, and a list that fills in
     // after the card has rolled out changes its height under the pointer.
-    Component.onCompleted: warmUp.start()
+    Component.onCompleted: {
+        warmUp.start();
+        refreshVpn();
+    }
 
     onWifiOnChanged: {
         if (wifiOn)
@@ -125,7 +130,21 @@ Singleton {
     }
 
     function refreshVpn() {
+        if (vpnProc.running) {
+            vpnRefresh.restart();
+            return;
+        }
         vpnProc.running = true;
+    }
+
+    Timer {
+        id: vpnRefresh
+        interval: 200
+        repeat: false
+        onTriggered: {
+            if (!vpnProc.running)
+                vpnProc.running = true;
+        }
     }
 
     Process {
@@ -133,10 +152,15 @@ Singleton {
         command: ["bash", "-c", "nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | awk -F: '$1 ~ /vpn|wireguard|tun|sstp|amnezia/ {print $2; exit}'"]
         running: false
         stdout: StdioCollector {
+            waitForEnd: true
             onStreamFinished: root.vpn = text.trim()
         }
     }
 
+    // Poll only while a network surface is open, as before. The bar still needs
+    // the VPN state when those surfaces are closed, so the initial read plus
+    // NetworkManager's event stream (one-shot refresh per change, never a
+    // closed-panel timer) keeps it current.
     Timer {
         interval: 15000
         running: root.watching
@@ -144,10 +168,22 @@ Singleton {
         onTriggered: root.refreshVpn()
     }
 
-    onWatchingChanged: {
-        if (watching) {
-            warmDown.stop();
-            root.refreshVpn();
+    Process {
+        id: vpnMonitor
+        command: ["nmcli", "monitor"]
+        running: !root.testHost
+        stdout: SplitParser {
+            onRead: line => {
+                if (`${line}`.indexOf("NetworkManager is running") >= 0)
+                    return;
+                vpnRefresh.restart();
+            }
         }
+    }
+
+    onWatchingChanged: {
+        if (watching)
+            warmDown.stop();
+        root.refreshVpn();
     }
 }

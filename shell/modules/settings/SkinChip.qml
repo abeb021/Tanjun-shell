@@ -37,7 +37,6 @@ Item {
             BarText {
                 text: pal.label || pal.name || ""
                 px: 12
-                family: Config.defaultFontUi
                 color: root.fg
             }
             Row {

@@ -60,7 +60,6 @@ Item {
             width: parent.width
             text: root.label
             px: 12
-            family: Config.defaultFontUi
             color: root.danger ? Theme.critical : (root.active ? Theme.accent : Theme.fg)
             elide: Text.ElideRight
         }
@@ -69,7 +68,6 @@ Item {
             width: parent.width
             text: root.sub
             px: 9
-            family: Config.defaultFontUi
             font.letterSpacing: 1
             color: root.danger ? Theme.wash(Theme.critical, 0.7) : Theme.fgSub
             elide: Text.ElideRight

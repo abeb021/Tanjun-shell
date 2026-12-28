@@ -19,7 +19,10 @@ Singleton {
     readonly property string sunsetPath: `${Config.configHome}/hypr/hyprsunset.conf`
     readonly property string nightAt: Config.screens.nightAt.length ? Config.screens.nightAt : "21:00"
     readonly property string dayAt: Config.screens.dayAt.length ? Config.screens.dayAt : "5:30"
-    readonly property int nightKelvin: Config.screens.nightTemp > 0 ? Config.screens.nightTemp : 5500
+    readonly property int nightKelvin: {
+        const raw = Number(Config.screens.nightTemp);
+        return raw > 0 ? clampKelvin(raw) : 5500;
+    }
     readonly property bool nightOn: Config.screens.nightOn !== false
 
     readonly property var current: {
@@ -105,9 +108,41 @@ Singleton {
     // singleton, so without this its gamma daemon, its day/night timer and the
     // monitor list would sleep until the screen page was first opened — night
     // light only came on after a visit to Settings.
+    function normalizeConfig() {
+        if (!Config.loaded)
+            return;
+        const raw = Number(Config.screens.nightTemp);
+        if (isFinite(raw) && raw > 0) {
+            const k = clampKelvin(raw);
+            if (k !== Config.screens.nightTemp)
+                Config.screens.nightTemp = k;
+        }
+    }
+
     function boot() {
         sunsetFile.reload();
+        normalizeConfig();
         refresh();
+        if (Config.loaded && Compositor.hasGamma && Compositor.schedulesGamma)
+            writeSunset(true);
+    }
+
+    // The persisted schedule arrives after the shell root boots. On niri the
+    // shell runs it, so apply it as soon as the config is ready instead of
+    // waiting for the 30 s timer; on Hyprland rewrite hyprsunset.conf even
+    // though hyprsunset itself owns the schedule.
+    function onConfigLoaded() {
+        if (!Config.loaded)
+            return;
+        normalizeConfig();
+        if (!Compositor.hasGamma)
+            return;
+        if (Compositor.schedulesGamma) {
+            writeSunset(true);
+            return;
+        }
+        Compositor.ensureSunset();
+        applySchedule(true);
     }
 
     function refresh() {
@@ -384,9 +419,9 @@ Singleton {
         if (obj.dayAt !== undefined)
             Config.screens.dayAt = normClock(obj.dayAt, dayAt);
         if (obj.nightTemp !== undefined) {
-            const k = Math.round(Number(obj.nightTemp));
-            if (k >= 1000 && k <= 10000)
-                Config.screens.nightTemp = k;
+            const k = Number(obj.nightTemp);
+            if (isFinite(k) && k > 0)
+                Config.screens.nightTemp = clampKelvin(k);
         }
         if (obj.on !== undefined)
             Config.screens.nightOn = !!obj.on;
@@ -480,7 +515,7 @@ Singleton {
         if (!Config.screens.nightAt.length && night.length)
             Config.screens.nightAt = night;
         if (Config.screens.nightTemp <= 0 && temp >= 1000)
-            Config.screens.nightTemp = temp;
+            Config.screens.nightTemp = clampKelvin(temp);
     }
 
     Process {
@@ -512,6 +547,14 @@ Singleton {
     // own property change. One debounced apply runs once they have settled, so
     // the first night-light set uses the persisted time and temperature rather
     // than the built-in defaults.
+    Connections {
+        target: Config
+        function onLoadedChanged() {
+            if (Config.loaded)
+                root.onConfigLoaded();
+        }
+    }
+
     Connections {
         target: Config.screens
         function onNightAtChanged() { configSettle.restart(); }

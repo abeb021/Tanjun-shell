@@ -9,7 +9,7 @@ Singleton {
 
     readonly property bool watching: true
     property string sleepCmd: ""
-    property string pendingKind: ""
+    property var pending: []
     property bool logindBlock: false
 
     readonly property bool restBlocked: Compositor.idleInhibited || logindBlock
@@ -27,12 +27,19 @@ Singleton {
     readonly property int hibernateSec: hibernateMin * 60
 
     function minsOf(raw, fallback) {
-        const n = Math.round(Number(raw) || 0);
-        return n > 0 ? n : fallback;
+        // An absent pin keeps the default; an explicit 0 means "disabled".
+        if (raw === undefined || raw === null || raw === "")
+            return fallback;
+        const n = Math.round(Number(raw));
+        if (!isFinite(n))
+            return fallback;
+        return Math.max(0, n);
     }
 
     function clampMin(n, lo, hi) {
-        const v = Math.round(Number(n) || 0);
+        const v = Math.round(Number(n));
+        if (!isFinite(v))
+            return lo;
         return Math.max(lo, Math.min(hi, v));
     }
 
@@ -59,15 +66,15 @@ Singleton {
             obj = {};
         }
         if (obj.dim !== undefined)
-            Config.idle.dimMin = clampMin(obj.dim, 1, 15);
+            Config.idle.dimMin = clampMin(obj.dim, 0, 15);
         if (obj.lock !== undefined)
-            Config.idle.lockMin = clampMin(obj.lock, 1, 30);
+            Config.idle.lockMin = clampMin(obj.lock, 0, 30);
         if (obj.dpms !== undefined)
-            Config.idle.dpmsMin = clampMin(obj.dpms, 1, 60);
+            Config.idle.dpmsMin = clampMin(obj.dpms, 0, 60);
         if (obj.sleep !== undefined)
-            Config.idle.sleepMin = clampMin(obj.sleep, 5, 120);
+            Config.idle.sleepMin = clampMin(obj.sleep, 0, 120);
         if (obj.hibernate !== undefined)
-            Config.idle.hibernateMin = clampMin(obj.hibernate, 5, 180);
+            Config.idle.hibernateMin = clampMin(obj.hibernate, 0, 180);
         Config.writeSparse();
         return idleJson();
     }
@@ -100,35 +107,96 @@ Singleton {
 
     function sleepNow(cmd) {
         if (restBlocked)
-            return;
+            return false;
         Lock.request();
         sleepCmd = cmd;
         sleepWait.restart();
+        return true;
+    }
+
+    function queueKind(kind) {
+        const order = ["dim", "lock", "dpms", "suspend", "hibernate"];
+        if (order.indexOf(kind) < 0)
+            return;
+        if (pending.indexOf(kind) >= 0)
+            return;
+        const next = pending.slice();
+        next.push(kind);
+        pending = next;
     }
 
     function goIdle(kind) {
-        pendingKind = kind;
+        queueKind(kind);
+        requestCheck();
+    }
+
+    function requestCheck() {
+        if (!pending.length)
+            return;
         if (Compositor.idleInhibited)
             return;
-        inhibitProc.running = false;
-        Qt.callLater(() => {
-            inhibitProc.running = true;
-        });
+        if (inhibitProc.running)
+            return;
+        inhibitProc.running = true;
+    }
+
+    function runAction(kind) {
+        if (kind === "dim") {
+            root.dim();
+            return true;
+        }
+        if (kind === "lock") {
+            Lock.request();
+            return true;
+        }
+        if (kind === "dpms") {
+            Compositor.setDpms(false);
+            return true;
+        }
+        if (kind === "suspend" || kind === "hibernate")
+            return root.sleepNow(kind);
+        return true;
     }
 
     function runPending() {
-        const kind = pendingKind;
-        pendingKind = "";
-        if (restBlocked || !kind.length)
+        if (!pending.length)
             return;
-        if (kind === "dim")
-            root.dim();
-        else if (kind === "lock")
-            Lock.request();
-        else if (kind === "dpms")
-            Compositor.setDpms(false);
-        else if (kind === "suspend" || kind === "hibernate")
-            root.sleepNow(kind);
+        if (restBlocked) {
+            // Keep the queue and try again once the inhibitor clears.
+            if (!retryTimer.running)
+                retryTimer.restart();
+            return;
+        }
+        retryTimer.stop();
+        const order = ["dim", "lock", "dpms", "suspend", "hibernate"];
+        const queued = pending.slice();
+        const hasHibernate = queued.indexOf("hibernate") >= 0;
+        let remaining = [];
+        for (let i = 0; i < order.length; i++) {
+            const k = order[i];
+            if (queued.indexOf(k) < 0)
+                continue;
+            // Hibernate supersedes a queued suspend, and runs after the lock.
+            if (k === "suspend" && hasHibernate)
+                continue;
+            if (restBlocked || !root.runAction(k)) {
+                remaining = [];
+                for (let j = i; j < order.length; j++) {
+                    if (queued.indexOf(order[j]) >= 0)
+                        remaining.push(order[j]);
+                }
+                break;
+            }
+        }
+        pending = remaining;
+        if (pending.length && !retryTimer.running)
+            retryTimer.restart();
+    }
+
+    function onActive() {
+        if (pending.length)
+            pending = [];
+        retryTimer.stop();
     }
 
     Timer {
@@ -136,8 +204,34 @@ Singleton {
         interval: 400
         repeat: false
         onTriggered: {
-            if (root.sleepCmd.length)
-                Quickshell.execDetached(["systemctl", root.sleepCmd]);
+            if (root.sleepCmd.length) {
+                const cmd = root.sleepCmd;
+                root.sleepCmd = "";
+                Quickshell.execDetached(["systemctl", cmd]);
+            }
+        }
+    }
+
+    Timer {
+        id: retryTimer
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (!root.pending.length)
+                return;
+            if (Compositor.idleInhibited) {
+                retryTimer.restart();
+                return;
+            }
+            root.requestCheck();
+        }
+    }
+
+    Connections {
+        target: Compositor
+        function onIdleInhibitedChanged() {
+            if (!Compositor.idleInhibited && root.pending.length)
+                root.requestCheck();
         }
     }
 
@@ -214,46 +308,61 @@ Singleton {
     }
 
     IdleMonitor {
-        timeout: Math.max(30, root.dimSec)
+        enabled: root.dimMin > 0
+        timeout: root.dimMin > 0 ? Math.max(30, root.dimSec) : 30
         onIsIdleChanged: {
-            if (isIdle)
+            if (isIdle) {
                 root.goIdle("dim");
-            else
+            } else {
+                root.onActive();
                 root.undim();
+            }
         }
     }
 
     IdleMonitor {
-        timeout: Math.max(30, root.lockSec)
+        enabled: root.lockMin > 0
+        timeout: root.lockMin > 0 ? Math.max(30, root.lockSec) : 30
         onIsIdleChanged: {
             if (isIdle)
                 root.goIdle("lock");
-        }
-    }
-
-    IdleMonitor {
-        timeout: Math.max(30, root.dpmsSec)
-        onIsIdleChanged: {
-            if (isIdle)
-                root.goIdle("dpms");
             else
-                Compositor.setDpms(true);
+                root.onActive();
         }
     }
 
     IdleMonitor {
-        timeout: Math.max(30, root.sleepSec)
+        enabled: root.dpmsMin > 0
+        timeout: root.dpmsMin > 0 ? Math.max(30, root.dpmsSec) : 30
+        onIsIdleChanged: {
+            if (isIdle) {
+                root.goIdle("dpms");
+            } else {
+                root.onActive();
+                Compositor.setDpms(true);
+            }
+        }
+    }
+
+    IdleMonitor {
+        enabled: root.sleepMin > 0
+        timeout: root.sleepMin > 0 ? Math.max(30, root.sleepSec) : 30
         onIsIdleChanged: {
             if (isIdle)
                 root.goIdle("suspend");
+            else
+                root.onActive();
         }
     }
 
     IdleMonitor {
-        timeout: Math.max(30, root.hibernateSec)
+        enabled: root.hibernateMin > 0
+        timeout: root.hibernateMin > 0 ? Math.max(30, root.hibernateSec) : 30
         onIsIdleChanged: {
             if (isIdle)
                 root.goIdle("hibernate");
+            else
+                root.onActive();
         }
     }
 }

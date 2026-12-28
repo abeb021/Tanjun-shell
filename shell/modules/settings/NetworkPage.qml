@@ -27,7 +27,6 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: "󰑐"
             px: 20
-            family: Config.defaultFontUi
             color: Net.wifiOn ? Theme.accent : Theme.fgSub
             opacity: Net.wifiOn ? 1 : 0.4
             MouseArea {
@@ -94,7 +93,6 @@ Column {
                 BarText {
                     text: modelData.connected ? "DISCONNECT" : "CONNECT"
                     px: 9
-                    family: Config.defaultFontUi
                     font.letterSpacing: 1
                     color: modelData.connected ? Theme.critical : Theme.accent
                 }

@@ -41,7 +41,6 @@ Column {
                 horizontalAlignment: Text.AlignHCenter
                 text: modelData.value > 0 ? `${modelData.value}m` : "—"
                 px: 12
-                family: Config.defaultFontUi
             }
             HudPick {
                 width: 32

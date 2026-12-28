@@ -37,6 +37,12 @@ Singleton {
     readonly property string fontUi: Config.appearance.fontUi.length ? Config.appearance.fontUi : Config.defaultFontUi
     readonly property string fontJp: Config.appearance.fontJp.length ? Config.appearance.fontJp : Config.defaultFontJp
     readonly property string fontIcons: Config.appearance.fontIcons.length ? Config.appearance.fontIcons : Config.defaultFontIcons
+    function hasCjk(text) {
+        return /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(`${text || ""}`);
+    }
+    function fontFor(text) {
+        return hasCjk(text) ? fontJp : fontUi;
+    }
     readonly property string fontSeal: sealFont.status === FontLoader.Ready ? sealFont.name : ""
     readonly property string tan: fontSeal.length ? "単" : ""
     readonly property string jun: fontSeal.length ? "純" : ""
@@ -175,15 +181,29 @@ Singleton {
         return fallback || "";
     }
 
-    function loadPalette(nextKind, nextName) {
+    function validPreset(nextKind, nextName) {
+        const k = slug(nextKind, "");
         const n = slug(nextName, "");
-        if (!n.length || n === "wall")
-            return;
-        const k = slug(nextKind, "dark");
-        kind = k;
-        name = n;
-        paletteFile.path = `${Quickshell.shellDir}/themes/${k}/${n}.json`;
+        if (!k.length || !n.length || n === "wall")
+            return null;
+        const rows = presets;
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].kind === k && rows[i].name === n)
+                return rows[i];
+        }
+        return null;
+    }
+
+    function loadPalette(nextKind, nextName) {
+        const preset = validPreset(nextKind, nextName);
+        if (!preset)
+            return false;
+        kind = preset.kind;
+        name = preset.name;
+        label = preset.label;
+        paletteFile.path = `${Quickshell.shellDir}/themes/${preset.kind}/${preset.name}.json`;
         paletteFile.reload();
+        return true;
     }
 
     function persist(nextKind, nextName) {
@@ -244,13 +264,16 @@ Singleton {
     }
 
     function setTheme(nextKind, nextName) {
-        if (nextName === "wall") {
+        if (slug(nextName, "") === "wall" || nextName === "wall") {
             sampleWall();
             return;
         }
-        loadPalette(nextKind, nextName);
-        persist(nextKind, nextName);
-        paint(nextKind, nextName);
+        const preset = validPreset(nextKind, nextName);
+        if (!preset)
+            return;
+        loadPalette(preset.kind, preset.name);
+        persist(preset.kind, preset.name);
+        paint(preset.kind, preset.name);
     }
 
     function normStyle(id) {

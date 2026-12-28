@@ -73,7 +73,6 @@ Face {
                     horizontalAlignment: Text.AlignHCenter
                     text: "SCANNING"
                     px: 10
-                    family: Config.defaultFontUi
                     font.letterSpacing: 1
                     color: Theme.fgSub
                 }

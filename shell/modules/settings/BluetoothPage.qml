@@ -25,7 +25,6 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: "󰑐"
             px: 20
-            family: Config.defaultFontUi
             color: Bt.scanning ? Theme.accent : Theme.fgSub
             opacity: Bt.on ? 1 : 0.4
             RotationAnimation on rotation {
@@ -86,7 +85,6 @@ Column {
             BarText {
                 text: Bt.label(modelData).toUpperCase()
                 px: 9
-                family: Config.defaultFontUi
                 font.letterSpacing: 1
                 color: Bt.connected(modelData) ? Theme.critical : Theme.accent
             }

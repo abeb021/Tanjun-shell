@@ -282,7 +282,7 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: win.looking ? "RESULTS" : win.pageTitle
                                     color: Theme.fg
-                                    font.family: Config.defaultFontUi
+                                    font.family: Theme.fontFor(text)
                                     font.pixelSize: Math.min(30, Math.round(Theme.fontPx * 1.85))
                                     font.letterSpacing: Theme.titleTracking
                                     font.weight: Font.DemiBold
@@ -327,7 +327,7 @@ Scope {
                                             id: find
                                             width: parent.width - 20 - 14 - (clear.visible ? clear.width + 6 : 0)
                                             anchors.verticalCenter: parent.verticalCenter
-                                            font.family: Config.defaultFontUi
+                                            font.family: Theme.fontFor(text)
                                             font.pixelSize: 12
                                             color: Theme.fg
                                             clip: true
@@ -375,7 +375,6 @@ Scope {
                                     ? (win.hits.length ? `${win.hits.length} MATCH${win.hits.length === 1 ? "" : "ES"}  ·  “${win.query.toUpperCase()}”` : `NO MATCHES  ·  “${win.query.toUpperCase()}”`)
                                     : win.pageAbout
                                 px: Theme.typeCaption
-                                family: Config.defaultFontUi
                                 color: Theme.fgSub
                                 elide: Text.ElideRight
                             }
@@ -422,7 +421,6 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: hitRow.modelData.title
                                     px: 12
-                                    family: Config.defaultFontUi
                                 }
                                 BarText {
                                     anchors.right: parent.right
@@ -430,7 +428,6 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: win.hitLabel(hitRow.modelData)
                                     px: 9
-                                    family: Config.defaultFontUi
                                     font.letterSpacing: 1
                                     color: Theme.fgSub
                                 }
