@@ -16,6 +16,9 @@ layout {
 // named preset. Includes merge into the layout above, so only the colours
 // listed here change. Top-level, because niri rejects an include nested inside
 // another section; optional, so the config is valid before the first paint.
+// niri expands `~` but not XDG_CONFIG_HOME, and a relative path cannot climb
+// out of the ~/.config/niri/tanjun symlink (niri resolves `..` in the checkout).
+// A custom XDG_CONFIG_HOME layout needs this path adjusted to its config root.
 include optional=true "~/.config/niri/tanjun-colors.kdl"
 
 prefer-no-csd

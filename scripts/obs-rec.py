@@ -9,9 +9,16 @@ import sys
 import time
 from pathlib import Path
 
-from websocket import create_connection
+try:
+    from websocket import create_connection
+except ImportError:  # python-websocket-client is a runtime dependency
+    create_connection = None
 
 CONFIG = Path.home() / ".config/obs-studio/plugin_config/obs-websocket/config.json"
+
+
+class WebSocketError(RuntimeError):
+    pass
 
 
 def auth_string(password: str, salt: str, challenge: str) -> str:
@@ -20,14 +27,31 @@ def auth_string(password: str, salt: str, challenge: str) -> str:
 
 
 def load_cfg() -> dict:
-    data = json.loads(CONFIG.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise WebSocketError(
+            f"OBS WebSocket config not found at {CONFIG}; in OBS open "
+            "Tools → WebSocket Server Settings, enable it, then restart OBS"
+        ) from None
+    except (OSError, ValueError) as e:
+        raise WebSocketError(f"cannot read OBS WebSocket config at {CONFIG}: {e}") from None
+    if not isinstance(data, dict):
+        raise WebSocketError(f"OBS WebSocket config at {CONFIG} is not a JSON object")
     if not data.get("server_enabled"):
-        data["server_enabled"] = True
-        CONFIG.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        raise WebSocketError(
+            "OBS WebSocket server is disabled; enable Tools → WebSocket Server "
+            "Settings in OBS, then restart OBS (this script does not edit OBS config)"
+        )
     return data
 
 
 def connect():
+    if create_connection is None:
+        raise WebSocketError(
+            "python-websocket-client is not installed; install it "
+            "(Arch: python-websocket-client) and enable OBS WebSocket"
+        )
     cfg = load_cfg()
     port = int(cfg.get("server_port") or 4455)
     password = str(cfg.get("server_password") or "")

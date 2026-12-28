@@ -1,42 +1,10 @@
-
 ---@module 'hl'
 
-hl.workspace_rule({
-    workspace = 1,
-})
-
-hl.workspace_rule({
-    workspace = 2,
-})
-
-hl.workspace_rule({
-    workspace = 3,
-})
-
-hl.workspace_rule({
-    workspace = 4,
-})
-
-hl.workspace_rule({
-    workspace = 5,
-})
-
-hl.workspace_rule({
-    workspace = 6,
-})
-
-hl.workspace_rule({
-    workspace = 7,
-})
-
-hl.workspace_rule({
-    workspace = 8,
-})
-
-hl.workspace_rule({
-    workspace = 9,
-})
-
-hl.workspace_rule({
-    workspace = 10,
-})
+-- Three persistent desks stay alive when empty; desks 4..0 are created on
+-- demand by the Super+1..0 binds.
+for _, ws in ipairs({ "1", "2", "3" }) do
+    hl.workspace_rule({
+        workspace = ws,
+        persistent = true,
+    })
+end

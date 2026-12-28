@@ -68,6 +68,8 @@ for _, ns in ipairs({
     "tanjun-polkit",
     "tanjun-osd",
     "tanjun-toast",
+    "tanjun-bar-drag",
+    "tanjun-pop-away",
 }) do
     hl.layer_rule({
         match = { namespace = ns },
