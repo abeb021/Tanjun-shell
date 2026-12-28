@@ -58,4 +58,4 @@ Named presets update the shell and compositor and also rewrite the include/sourc
 
 The matugen config lives in `matugen/` (`config.toml` for Hyprland, `config-niri.toml` for niri) and writes `~/.local/state/tanjun/palette.json`; the compositor outputs are `~/.config/hypr/hyprland/themes/wall/wall.lua` on Hyprland and `~/.config/niri/tanjun-colors.kdl` on niri. Presets never go through matugen.
 
-Wallpaper is still or video. The picker walks directories; Tanjun's own wall directory is `~/.local/state/tanjun/walls`, with the legacy `~/.config/hypr/assets/wallpapers` read as a fallback.
+Wallpaper is still or video. The picker walks directories; Tanjun's own wall directory is `~/.local/state/tanjun/walls`, with the legacy `~/.config/hypr/assets/wallpapers` read as a fallback. Selecting a named preset looks for a matching `<name>.*` wallpaper there; if none exists, the current wallpaper stays.
