@@ -30,12 +30,16 @@ Singleton {
     readonly property string defaultMotion: "quiet"
     readonly property string defaultBarEdge: "top"
 
+    property string _detectedZone: ""
     readonly property string localId: {
-        try {
-            return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        } catch (e) {
-            return "UTC";
-        }
+        // Qt's QML JS engine has no Intl, so detect the system zone from the
+        // environment or /etc instead of asking DateTimeFormat.
+        const envTz = `${Quickshell.env("TZ") || ""}`.trim();
+        if (envTz.length)
+            return envTz;
+        if (_detectedZone.length)
+            return _detectedZone;
+        return "Local";
     }
     readonly property string localLabel: prettyZone(localId)
     readonly property var clockZones: {
@@ -321,6 +325,20 @@ Singleton {
             root.flushWrite();
             if (!root._writeBusy && !root._pendingText.length)
                 root._rewriting = false;
+        }
+    }
+
+    Process {
+        id: tzDetect
+        command: ["sh", "-c", "cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's#.*/zoneinfo/##'"]
+        running: true
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const t = `${text || ""}`.trim();
+                if (t.length && !t.startsWith("/"))
+                    root._detectedZone = t;
+            }
         }
     }
 

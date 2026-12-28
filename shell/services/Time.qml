@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 Singleton {
     id: root
@@ -20,9 +21,17 @@ Singleton {
     // 24-hour by default. The pin still wins when it is set, so a 12-hour
     // locale can be overridden one way or the other from config.
     readonly property bool hour12: !!Config.clock.twelveHour
+
+    // Qt's QML JS engine lacks Intl and ignores the options passed to
+    // Date.toLocaleTimeString, so it would follow an en_US locale's 12-hour
+    // clock even when 24-hour is selected. Read each configured zone's hour
+    // through `date` with TZ instead and format it ourselves.
+    property var zoneTimes: ({})
+
     readonly property string time: {
         clock.date;
         hour12;
+        zoneTimes;
         return formatTime(tzId);
     }
 
@@ -43,6 +52,73 @@ Singleton {
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
+    }
+
+    Connections {
+        target: clock
+        function onDateChanged() {
+            root.refreshZones();
+        }
+    }
+
+    onZonesChanged: refreshZones()
+    Component.onCompleted: refreshZones()
+
+    function refreshZones() {
+        zoneTimer.restart();
+    }
+
+    Timer {
+        id: zoneTimer
+        interval: 20
+        repeat: false
+        onTriggered: {
+            const ids = [];
+            const zs = root.zones || [];
+            for (let i = 0; i < zs.length; i++) {
+                const id = `${zs[i] && zs[i].id ? zs[i].id : ""}`;
+                if (id.length && id !== "Local" && ids.indexOf(id) < 0)
+                    ids.push(id);
+            }
+            if (!ids.length) {
+                zoneProc.running = false;
+                return;
+            }
+            const cmd = [
+                "sh",
+                "-c",
+                'for z in "$@"; do printf "%s\\t%s\\n" "$z" "$(TZ="$z" date +%H:%M 2>/dev/null)"; done',
+                "_"
+            ].concat(ids);
+            zoneProc.running = false;
+            zoneProc.command = cmd;
+            Qt.callLater(() => {
+                zoneProc.running = true;
+            });
+        }
+    }
+
+    Process {
+        id: zoneProc
+        running: false
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const next = {};
+                const lines = `${text || ""}`.split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const tab = line.indexOf("\t");
+                    if (tab <= 0)
+                        continue;
+                    const id = line.slice(0, tab);
+                    const val = line.slice(tab + 1).trim();
+                    if (id.length && val.length)
+                        next[id] = val;
+                }
+                root.zoneTimes = next;
+            }
+        }
     }
 
     // Qt timers count on a clock that stops while the machine sleeps, so after a
@@ -69,27 +145,35 @@ Singleton {
         }
     }
 
+    function pad2(n) {
+        return n < 10 ? `0${n}` : `${n}`;
+    }
+
+    function formatClock(hhmm) {
+        const bits = `${hhmm || ""}`.match(/(\d{1,2}):(\d{2})/);
+        if (!bits)
+            return `${hhmm || ""}`;
+        let h = Number(bits[1]);
+        const m = bits[2];
+        if (!root.hour12)
+            return `${pad2(h)}:${m}`;
+        const suffix = h >= 12 ? "PM" : "AM";
+        h = h % 12;
+        if (h === 0)
+            h = 12;
+        return `${pad2(h)}:${m} ${suffix}`;
+    }
+
     function formatTime(tz) {
-        const opts = {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: root.hour12
-        };
-        if (tz)
-            opts.timeZone = tz;
-        try {
-            const s = clock.date.toLocaleTimeString("en-GB", opts);
-            // Even "2-digit" drops the leading zero in some locales; a clock
-            // that reads 8:39 instead of 08:39 looks broken next to one that
-            // does not, so the hour is padded here rather than trusted.
-            const bits = `${s}`.match(/(\d{1,2}):(\d{2})/);
-            if (!bits)
-                return s;
-            const h = bits[1].length < 2 ? `0${bits[1]}` : bits[1];
-            return `${h}:${bits[2]}${s.slice(bits[0].length)}`;
-        } catch (e) {
-            return Qt.formatDateTime(clock.date, "HH:mm");
+        const id = `${tz || ""}`;
+        if (id.length && id !== "Local" && id !== Config.localId) {
+            const zt = root.zoneTimes || {};
+            if (zt[id] !== undefined)
+                return formatClock(zt[id]);
         }
+        // Local time (and the brief startup fallback) comes straight from Qt;
+        // its explicit pattern is independent of the system locale.
+        return Qt.formatTime(clock.date, root.hour12 ? "hh:mm AP" : "HH:mm");
     }
 
     function cycle(delta) {

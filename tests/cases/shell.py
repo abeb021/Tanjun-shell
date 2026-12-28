@@ -112,3 +112,15 @@ def register(s) -> None:
             bad is None,
             bad.group(0)[:160] if bad else "",
         )
+
+    # Qt's QML JS engine lacks Intl and ignores Date.toLocaleTimeString options,
+    # which silently turned the 24-hour default into the system locale's 12-hour
+    # format. Time must format explicitly and read non-local zones with TZ.
+    time_src = (SHELL / "services" / "Time.qml").read_text(encoding="utf-8")
+    time_code = _code_without_comment_lines(time_src, "//")
+    s.ok("Time.qml no toLocaleTimeString", "toLocaleTimeString" not in time_code)
+    s.ok("Time.qml explicit formatTime", "Qt.formatTime" in time_code and "formatClock" in time_code)
+    s.ok("Time.qml zone TZ probe", 'TZ="$z" date' in time_code)
+    config_src = (SHELL / "services" / "Config.qml").read_text(encoding="utf-8")
+    config_code = _code_without_comment_lines(config_src, "//")
+    s.ok("Config.qml no Intl dependency", "Intl.DateTimeFormat" not in config_code)
