@@ -16,6 +16,7 @@ Rectangle {
     Rectangle {
         width: parent.width * Math.max(0, Math.min(1, bar.value))
         height: parent.height
+        radius: Theme.radius
         color: bar.fill
         Behavior on width {
             enabled: Motion.ready
