@@ -93,7 +93,9 @@ Singleton {
     }
 
     function exitSession() {
-        Lock.unlock();
+        // Keep the session locked until it actually terminates. Unlocking here
+        // would briefly expose the desktop before the compositor/logind ends
+        // the session (and leaves a test host unlocked after logout).
         if (`${Quickshell.env("TANJUN_TEST") || ""}` === "1")
             return;
         if (usesUwsm()) {

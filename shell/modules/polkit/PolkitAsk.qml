@@ -22,13 +22,23 @@ Scope {
             keepMapped: true
             grabKeys: Compositor.isScreenFocused(modelData)
             holdExclusive: true
+            panelItem: card
             focusField: reply
             contentOpacity: card.opacity
             dismissOthers: false
 
             readonly property var flow: agent.flow
 
+            function clearReply() {
+                if (reply)
+                    reply.text = "";
+            }
+
+            onOpenChanged: clearReply()
+            onFlowChanged: clearReply()
+
             onDismissed: {
+                clearReply();
                 if (win.flow)
                     win.flow.cancelAuthenticationRequest();
             }
@@ -114,9 +124,11 @@ Scope {
                                 win.flow.submit(text);
                                 text = "";
                             }
-                            Keys.onEscapePressed: {
+                            Keys.onEscapePressed: event => {
+                                win.clearReply();
                                 if (win.flow)
                                     win.flow.cancelAuthenticationRequest();
+                                event.accepted = true;
                             }
                         }
                     }
@@ -138,6 +150,7 @@ Scope {
                         BarButton {
                             implicitWidth: 72
                             onClicked: {
+                                win.clearReply();
                                 if (win.flow)
                                     win.flow.cancelAuthenticationRequest();
                             }
@@ -147,6 +160,16 @@ Scope {
                             }
                         }
                     }
+                }
+            }
+
+            Connections {
+                target: win.flow
+                function onIsResponseRequiredChanged() {
+                    win.clearReply();
+                }
+                function onInputPromptChanged() {
+                    win.clearReply();
                 }
             }
         }

@@ -38,6 +38,23 @@ Singleton {
         unread = 0;
     }
 
+    function markSeenId(id) {
+        if (id === undefined || id === null)
+            return;
+        const key = `${id}`;
+        if (!key.length)
+            return;
+        const next = {};
+        const cur = root.seenIds || {};
+        const keys = Object.keys(cur);
+        for (let i = 0; i < keys.length; i++) {
+            if (cur[keys[i]])
+                next[keys[i]] = true;
+        }
+        next[key] = true;
+        seenIds = next;
+    }
+
     function trim() {
         const items = server.trackedNotifications.values;
         if (!items)
@@ -61,8 +78,13 @@ Singleton {
         persistenceSupported: true
         onNotification: n => {
             n.tracked = true;
-            if (!UiMode.dnd)
+            if (UiMode.popout === "notify") {
+                // The open notification drawer already shows this item, so it
+                // must not turn into a toast or unread count after closing.
+                root.markSeenId(n.id);
+            } else if (!UiMode.dnd) {
                 root.unread += 1;
+            }
             Qt.callLater(root.trim);
         }
     }

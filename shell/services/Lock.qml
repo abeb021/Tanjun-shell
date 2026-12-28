@@ -14,7 +14,10 @@ Singleton {
     property bool fprint: false
     property bool fprintOff: false
     property bool fprintSaw: false
-    property string pamDir: `${Quickshell.shellDir}/pam`
+    // Only set after tanjun-pam.py has verified and installed the files under
+    // ~/.config/tanjun/pam. Empty means fail closed: never run PAM from the
+    // unverified source tree or a directory we could not validate.
+    property string pamDir: ""
     readonly property bool testHost: `${Quickshell.env("TANJUN_TEST") || ""}` === "1"
     readonly property string leaveSeq: "Meta+O"
 
@@ -64,6 +67,10 @@ Singleton {
     function submit() {
         if (!locked || busy || !password.length)
             return;
+        if (!pamDir.length) {
+            fail = true;
+            return;
+        }
         busy = true;
         fail = false;
         passPam.abort();
@@ -73,6 +80,10 @@ Singleton {
     function startFprint() {
         if (!locked || fprintOff || printPam.active)
             return;
+        if (!pamDir.length) {
+            fprintOff = true;
+            return;
+        }
         fprintSaw = false;
         if (!printPam.start())
             fprintOff = true;
@@ -144,9 +155,12 @@ Singleton {
             waitForEnd: true
             onStreamFinished: {
                 const t = text.trim();
-                if (t.length)
-                    root.pamDir = t;
+                root.pamDir = t.length && t === `${Config.configDir}/pam` ? t : "";
             }
+        }
+        onExited: (code, status) => {
+            if (code !== 0 || status !== 0)
+                root.pamDir = "";
         }
     }
 

@@ -11,7 +11,8 @@ Scope {
         PanelWindow {
             required property var modelData
             screen: modelData
-            readonly property bool open: OsdBus.kind.length > 0
+            // The OSD belongs to the focused output, not to every monitor.
+            readonly property bool open: OsdBus.kind.length > 0 && Compositor.isScreenFocused(modelData)
             visible: open || body.opacity > 0.02
             color: "transparent"
             implicitWidth: 220

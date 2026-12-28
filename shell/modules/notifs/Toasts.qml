@@ -9,12 +9,17 @@ Scope {
         model: Quickshell.screens
 
         PanelWindow {
+            id: toastWin
             required property var modelData
             screen: modelData
             // Held back while the notification menu is open: the menu shows the
             // same list, and the toasts would sit next to it.
             readonly property bool held: UiMode.popout === "notify"
-            visible: (!UiMode.dnd && !held && toast.count > 0) || toast.opacity > 0.02
+            // Toasts live on the focused output only; otherwise every monitor
+            // would draw the same stack.
+            readonly property bool onThisScreen: Compositor.isScreenFocused(modelData)
+            readonly property bool active: onThisScreen && !UiMode.dnd && !held && toast.count > 0
+            visible: active || toast.opacity > 0.02
             color: "transparent"
             implicitWidth: 320
             implicitHeight: Math.min(320, Math.max(1, toast.contentHeight) + 4)
@@ -34,7 +39,7 @@ Scope {
                 anchors.fill: parent
                 model: Notifs.toasts
                 spacing: 6
-                opacity: !UiMode.dnd && !held && count > 0 ? 1 : 0
+                opacity: toastWin.active ? 1 : 0
                 Behavior on opacity {
                     enabled: Motion.ready
                     NumberAnimation {

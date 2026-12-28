@@ -18,6 +18,9 @@ Scope {
             grabKeys: Compositor.isScreenFocused(modelData)
             contentOpacity: stage.opacity
             dismissOthers: false
+            // The stage is the panel; the full-screen backdrop behind it is
+            // empty space that must count as a click away, not as "inside".
+            panelItem: stage
             // The key handler below is what takes Tab and Enter, so KeyPrime must
             // prime it. Without this the host's own focus scope held the keys on
             // open and the first Tab went to the window underneath.
@@ -217,6 +220,13 @@ Scope {
                 anchors.fill: parent
                 color: Theme.bg
                 opacity: win.open ? 0.62 : 0
+                // Empty space on the backdrop is an explicit dismiss target;
+                // the stage above it is the panel that keeps "inside" presses.
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: win.open
+                    onClicked: UiMode.closeMenus()
+                }
                 Behavior on opacity {
                     enabled: Motion.ready
                     NumberAnimation {

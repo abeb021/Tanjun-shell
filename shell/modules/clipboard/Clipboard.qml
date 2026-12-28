@@ -17,16 +17,28 @@ Scope {
             layerName: "tanjun-clipboard"
             keepMapped: true
             contentOpacity: card.opacity
+            panelItem: card
+            focusField: clips
             property var thumbs: ({})
             property int thumbGen: 0
+            property string decodeId: ""
 
             function clipKey(line) {
                 const id = `${line || ""}`.split("\t")[0].replace(/[^0-9]/g, "");
                 return id;
             }
 
+            function rowPreview(line) {
+                const s = `${line || ""}`;
+                const tab = s.indexOf("\t");
+                return tab >= 0 ? s.slice(tab + 1) : s;
+            }
+
             function isPic(line) {
-                return /\[\[\s*binary/i.test(line) || /\b(png|jpe?g|webp|gif|bmp)\b/i.test(line);
+                // cliphist's binary preview is exactly "[[ binary data ... ]]".
+                // Only trust that marker at the start of the preview so ordinary
+                // text that happens to contain an image-like word is not decoded.
+                return /^\[\[\s*binary\b/i.test(rowPreview(line));
             }
 
             function thumbOf(line) {
@@ -45,7 +57,7 @@ Scope {
                 const k = clipKey(row.line);
                 if (!k.length || thumbs[k])
                     return;
-                decodeProc.command = ["bash", `${Quickshell.shellDir}/scripts/clip-decode.sh`, row.line];
+                win.decodeId = k;
                 decodeProc.running = false;
                 Qt.callLater(() => {
                     decodeProc.running = true;
@@ -54,7 +66,10 @@ Scope {
 
             onOpenChanged: {
                 if (open) {
-                    clips.forceActiveFocus();
+                    Qt.callLater(() => {
+                        if (open)
+                            clips.forceActiveFocus();
+                    });
                     gcProc.running = false;
                     gcProc.running = true;
                 }
@@ -107,6 +122,7 @@ Scope {
                     clip: true
                     spacing: 4
                     model: clipModel
+                    focus: true
                     currentIndex: 0
                     keyNavigationWraps: true
                     highlightMoveDuration: 0
@@ -137,8 +153,8 @@ Scope {
                         id: row
                         required property string line
                         required property int index
-                        readonly property bool pic: /\[\[\s*binary/i.test(line) || /\b(png|jpe?g|webp|gif|bmp)\b/i.test(line)
-                        readonly property string preview: line.indexOf("\t") >= 0 ? line.slice(line.indexOf("\t") + 1) : line
+                        readonly property bool pic: win.isPic(line)
+                        readonly property string preview: win.rowPreview(line)
                         width: clips.width
                         height: row.pic ? 76 : 36
                         color: clips.currentIndex === index || ma.containsMouse ? Theme.surfaceHover : "transparent"
@@ -198,6 +214,9 @@ Scope {
             Process {
                 id: decodeProc
                 running: false
+                stdinEnabled: true
+                command: ["bash", `${Quickshell.shellDir}/scripts/clip-decode.sh`]
+                onStarted: write(win.decodeId + "\n")
                 stdout: StdioCollector {
                     onStreamFinished: {
                         const p = text.trim();
@@ -237,14 +256,15 @@ Scope {
                 id: clipModel
             }
 
-            function shellQuote(s) {
-                return "'" + String(s).replace(/'/g, "'\\''") + "'";
-            }
-
             function copyLine(line) {
                 if (!line)
                     return;
-                Quickshell.execDetached(["bash", "-c", `printf '%s\\n' ${shellQuote(line)} | cliphist decode | wl-copy`]);
+                const id = clipKey(line);
+                if (!id.length)
+                    return;
+                // Pass only the cliphist row id on argv; the content itself
+                // travels through the cliphist/wl-copy pipes, never cmdline.
+                Quickshell.execDetached(["bash", "-c", 'cliphist decode "$1" | wl-copy', "_", id]);
                 UiMode.closeMenus();
             }
 

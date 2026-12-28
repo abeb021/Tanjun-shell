@@ -68,6 +68,20 @@ Item {
             focusTarget.forceActiveFocus();
     }
 
+    // A click inside the panel is a focus hold: re-prime the short Exclusive
+    // window and re-assert the focus target. Clicks that reach the host's
+    // catch-away area can race the opening focus hand-over (OnDemand only
+    // assigns focus on the press itself), so without this the panel could keep
+    // the click but not the keys.
+    function hold() {
+        if (!open)
+            return;
+        primed = false;
+        primeTimer.restart();
+        take();
+        focusTimer.restart();
+    }
+
     Timer {
         id: primeTimer
         interval: root.primeDelay
