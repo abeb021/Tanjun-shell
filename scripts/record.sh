@@ -370,6 +370,9 @@ obs_stop() {
   log "wrote $path"
 }
 
+need python3
+need awk
+
 if [[ "$DRY" == 1 ]]; then
   desk
   ensure_unlocked

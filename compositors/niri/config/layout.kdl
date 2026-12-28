@@ -1,14 +1,14 @@
 layout {
     gaps 0
     // The palette below overrides these. They only show until the first paint.
-    background-color "#1e1e1e"
+    background-color "#1b1b1f"
     focus-ring {
         off
     }
     border {
         width 2
         active-color "#e0e0e0"
-        inactive-color "#282828"
+        inactive-color "#252525"
     }
 }
 

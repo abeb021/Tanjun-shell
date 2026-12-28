@@ -47,6 +47,10 @@ Singleton {
 
     property bool _rewriting: false
     property bool _loaded: false
+    property bool _dirsReady: false
+    property bool _writeBusy: false
+    property bool _parseError: false
+    property var _saved: ({})
     property string _pendingText: ""
 
     // True once config.json has been read (or found missing). Work that replays
@@ -216,21 +220,96 @@ Singleton {
         return out;
     }
 
+    function cloneObj(o) {
+        if (o === null || typeof o !== "object")
+            return o;
+        if (Array.isArray(o))
+            return JSON.parse(JSON.stringify(o));
+        const out = {};
+        const keys = Object.keys(o);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            out[k] = cloneObj(o[k]);
+        }
+        return out;
+    }
+
+    // Keep keys this shell does not know about (including nested ones) so a
+    // future pin or another tool's data is not erased by a settings write.
+    function mergedSparse(out) {
+        const base = root._saved && typeof root._saved === "object" ? cloneObj(root._saved) : {};
+        const known = {
+            clock: ["zones", "twelveHour"],
+            services: ["weatherCity", "backlight", "keyboard", "budsMac", "budsName"],
+            appearance: ["fontUi", "fontJp", "fontIcons", "fontPx", "style", "motion", "motionSpeed", "barEdge", "hoverMenus", "glass"],
+            screens: ["gamma", "nightAt", "dayAt", "nightTemp", "nightOn"],
+            idle: ["dimMin", "lockMin", "dpmsMin", "sleepMin", "hibernateMin"],
+            theme: ["sampleWall"],
+            notifications: ["dnd"]
+        };
+        const sections = Object.keys(known);
+        for (let i = 0; i < sections.length; i++) {
+            const section = sections[i];
+            const next = base[section] && typeof base[section] === "object" && !Array.isArray(base[section])
+                ? base[section]
+                : {};
+            const keys = known[section];
+            for (let j = 0; j < keys.length; j++)
+                delete next[keys[j]];
+            const vals = out[section] && typeof out[section] === "object" && !Array.isArray(out[section])
+                ? out[section]
+                : {};
+            const vkeys = Object.keys(vals);
+            for (let j = 0; j < vkeys.length; j++)
+                next[vkeys[j]] = cloneObj(vals[vkeys[j]]);
+            if (Object.keys(next).length)
+                base[section] = next;
+            else
+                delete base[section];
+        }
+        // Migrated flat keys were moved into their sections above.
+        const flat = ["zones", "weatherCity", "backlight", "keyboard", "themeHook"];
+        for (let i = 0; i < flat.length; i++)
+            delete base[flat[i]];
+        return base;
+    }
+
+    function flushWrite() {
+        if (!_dirsReady || _writeBusy)
+            return;
+        if (!_pendingText.length) {
+            _rewriting = false;
+            return;
+        }
+        const txt = _pendingText;
+        _pendingText = "";
+        _writeBusy = true;
+        _rewriting = true;
+        file.setText(txt);
+        Qt.callLater(() => {
+            root._writeBusy = false;
+            if (root._pendingText.length)
+                root.flushWrite();
+            else
+                root._rewriting = false;
+        });
+    }
+
     function writeSparse() {
         // Never write before the file has been read at least once: writing from
-        // half-initialised defaults clobbers every pin the user has set.
-        if (!_loaded)
+        // half-initialised defaults clobbers every pin the user has set. A
+        // malformed file is likewise left untouched instead of overwritten.
+        if (!_loaded || _parseError)
             return;
         _rewriting = true;
-        _pendingText = `${JSON.stringify(sparseObject(), null, 2)}\n`;
-        if (mkDirs.running)
-            return;
-        mkDirs.running = true;
+        _pendingText = `${JSON.stringify(mergedSparse(sparseObject()), null, 2)}\n`;
+        flushWrite();
     }
 
     function ensureStateDir() {
-        if (!mkDirs.running)
-            mkDirs.running = true;
+        if (_dirsReady || mkDirs.running)
+            return;
+        mkDirs.running = true;
     }
 
     Process {
@@ -238,13 +317,10 @@ Singleton {
         command: ["mkdir", "-p", root.configDir, root.stateDir, `${root.stateDir}/walls`]
         running: true
         onExited: {
-            if (root._pendingText.length) {
-                file.setText(root._pendingText);
-                root._pendingText = "";
-            }
-            Qt.callLater(() => {
+            root._dirsReady = true;
+            root.flushWrite();
+            if (!root._writeBusy && !root._pendingText.length)
                 root._rewriting = false;
-            });
         }
     }
 
@@ -265,11 +341,17 @@ Singleton {
             root._loaded = true;
             try {
                 const raw = JSON.parse(text());
+                root._saved = raw && typeof raw === "object" ? raw : {};
+                root._parseError = false;
                 if (root.isFlat(raw)) {
                     root.applyFlat(raw);
                     root.writeSparse();
                 }
-            } catch (e) {}
+            } catch (e) {
+                root._parseError = true;
+                root._saved = {};
+                console.warn("tanjun: config.json is not valid JSON; refusing to overwrite it");
+            }
         }
         adapter: JsonAdapter {
             id: adapter

@@ -19,6 +19,8 @@ Scope {
             keepMapped: true
             grabKeys: Compositor.isScreenFocused(modelData)
             contentOpacity: card.opacity
+            panelItem: card
+            focusField: find
 
             readonly property bool isFocused: Compositor.isScreenFocused(modelData)
             readonly property string page: SettingsNav.page

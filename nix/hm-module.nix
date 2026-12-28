@@ -71,8 +71,9 @@ in
         pkgs.quickshell
         # "From wall" derives its palette with matugen; presets need nothing.
         pkgs.matugen
-        # Shell scripts (paint, pam, wait) are Python 3.
-        pkgs.python3
+        # Shell scripts (paint, pam, wait) are Python 3, with the OBS helper's
+        # optional websocket-client available in the same interpreter.
+        (pkgs.python3.withPackages (ps: [ ps.websocket-client ]))
         # Compositor binds and scripts call notify-send.
         pkgs.libnotify
       ]

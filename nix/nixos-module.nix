@@ -47,8 +47,9 @@ in
         environment.systemPackages =
           [
             pkgs.matugen
-            # Shell scripts (paint, pam, wait) run on Python 3.
-            pkgs.python3
+            # Shell scripts (paint, pam, wait) run on Python 3; include the
+            # optional OBS helper's websocket-client module.
+            (pkgs.python3.withPackages (ps: [ ps.websocket-client ]))
             # Compositor binds and scripts call notify-send.
             pkgs.libnotify
           ]
