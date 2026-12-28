@@ -138,6 +138,7 @@ OverlayHost {
                 }
 
             Flickable {
+                id: flick
                 anchors.fill: parent
                 anchors.margins: 14
                 contentWidth: width
@@ -575,7 +576,12 @@ OverlayHost {
                         }
                     }
                 }
+            WheelScroll {
+                anchors.fill: flick
+                flick: flick
+                visible: win.open
             }
+        }
 
             Loader {
                 id: wallLoad
