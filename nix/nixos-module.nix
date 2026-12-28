@@ -42,10 +42,25 @@ in
 
         # Night light on niri is driven through wlr-gamma-control by
         # wl-gammarelay-rs; Hyprland uses hyprsunset. matugen derives the
-        # wallpaper palette for the shell, and niri needs swaybg to show it.
+        # wallpaper palette for the shell; Hyprland shows it with hyprpaper
+        # and niri with swaybg. xwayland-satellite runs XWayland under niri.
         environment.systemPackages =
-          [ pkgs.matugen ]
-          ++ lib.optionals (cfg.compositor == "niri") [ pkgs.wl-gammarelay-rs pkgs.swaybg ];
+          [
+            pkgs.matugen
+            # Shell scripts (paint, pam, wait) run on Python 3.
+            pkgs.python3
+            # Compositor binds and scripts call notify-send.
+            pkgs.libnotify
+          ]
+          ++ lib.optionals (cfg.compositor == "hyprland") [
+            pkgs.hyprsunset
+            pkgs.hyprpaper
+          ]
+          ++ lib.optionals (cfg.compositor == "niri") [
+            pkgs.wl-gammarelay-rs
+            pkgs.swaybg
+            pkgs.xwayland-satellite
+          ];
       }
 
       # `programs.niri` is not available on every nixpkgs revision.

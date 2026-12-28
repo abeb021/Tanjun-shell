@@ -54,4 +54,5 @@ return {
     crust = "rgb(181926)",
     crustAlpha = "181926",
     border_primary = "rgb(c6a0f6)",
+    border_primaryAlpha = "c6a0f6",
 }
