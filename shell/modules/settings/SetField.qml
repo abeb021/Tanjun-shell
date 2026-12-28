@@ -33,7 +33,6 @@ Item {
         anchors.verticalCenter: field.verticalCenter
         text: root.label
         px: 12
-        family: Config.defaultFontUi
         font.letterSpacing: 1
         color: Theme.fg
     }
@@ -57,7 +56,6 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.placeholder
             px: 11
-            family: Config.defaultFontUi
             color: Theme.fgSub
         }
 
@@ -65,7 +63,7 @@ Item {
             id: input
             anchors.fill: parent
             anchors.margins: 8
-            font.family: Config.defaultFontUi
+            font.family: Theme.fontFor(text)
             font.pixelSize: 12
             color: Theme.fg
             echoMode: root.echoMode
@@ -87,7 +85,6 @@ Item {
         horizontalAlignment: Text.AlignRight
         text: root.action
         px: 10
-        family: Config.defaultFontUi
         color: Theme.accent
         MouseArea {
             visible: root.action.length > 0
@@ -104,7 +101,6 @@ Item {
         anchors.topMargin: 3
         text: root.hint
         px: 9
-        family: Config.defaultFontUi
         color: Theme.fgSub
         elide: Text.ElideRight
         width: field.width

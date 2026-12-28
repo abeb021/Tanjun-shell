@@ -21,17 +21,43 @@ MouseArea {
         const f = root.flick;
         if (!f)
             return;
+        let dx = 0;
         let dy = 0;
         if (wheel.pixelDelta.y !== 0)
             dy = -wheel.pixelDelta.y * root.pixelFactor;
         else if (wheel.angleDelta.y !== 0)
             dy = -wheel.angleDelta.y / 120 * root.notchStep;
-        if (dy === 0)
-            return;
-        if (typeof f.cancelFlick === "function")
-            f.cancelFlick();
-        const max = Math.max(0, f.contentHeight - f.height);
-        f.contentY = Math.max(0, Math.min(max, f.contentY + dy));
-        wheel.accepted = true;
+        if (wheel.pixelDelta.x !== 0)
+            dx = -wheel.pixelDelta.x * root.pixelFactor;
+        else if (wheel.angleDelta.x !== 0)
+            dx = -wheel.angleDelta.x / 120 * root.notchStep;
+
+        let moved = false;
+        const maxY = Math.max(0, f.contentHeight - f.height);
+        if (dy !== 0 && maxY > 0) {
+            const nextY = Math.max(0, Math.min(maxY, f.contentY + dy));
+            if (nextY !== f.contentY) {
+                if (typeof f.cancelFlick === "function")
+                    f.cancelFlick();
+                f.contentY = nextY;
+                moved = true;
+            }
+        }
+        // Only scroll horizontally where the Flickable actually allows it and
+        // has content past its viewport; the sidebar's contentWidth == width,
+        // so a horizontal wheel does not consume the event there.
+        const allowX = f.flickableDirection !== Flickable.VerticalFlick;
+        const maxX = Math.max(0, f.contentWidth - f.width);
+        if (dx !== 0 && allowX && maxX > 0) {
+            const nextX = Math.max(0, Math.min(maxX, f.contentX + dx));
+            if (nextX !== f.contentX) {
+                if (typeof f.cancelFlick === "function")
+                    f.cancelFlick();
+                f.contentX = nextX;
+                moved = true;
+            }
+        }
+        if (moved)
+            wheel.accepted = true;
     }
 }

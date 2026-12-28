@@ -35,7 +35,6 @@ Rectangle {
         anchors.centerIn: parent
         text: root.label
         px: 10
-        family: Config.defaultFontUi
         font.letterSpacing: Theme.chipTracking
         color: root.current ? Theme.accent : Theme.fg
     }

@@ -110,7 +110,7 @@ Item {
                             anchors.margins: 5
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
-                            font.family: Theme.fontUi
+                            font.family: Theme.fontFor(text)
                             font.pixelSize: Theme.typeCaption
                             color: Theme.fg
                             clip: true

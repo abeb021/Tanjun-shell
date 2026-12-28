@@ -50,7 +50,6 @@ Item {
                 visible: root.label.length
                 text: root.label
                 px: 12
-                family: Config.defaultFontUi
                 font.letterSpacing: 1
             }
         }

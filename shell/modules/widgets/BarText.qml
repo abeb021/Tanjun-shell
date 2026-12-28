@@ -10,6 +10,7 @@ Text {
     property string family: ""
 
     readonly property string resolved: icon ? "icon" : (role.length ? role : (sub ? "caption" : "body"))
+    readonly property bool hasCjk: /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(`${text || ""}`)
     readonly property int size: {
         if (px > 0)
             return px;
@@ -35,7 +36,7 @@ Text {
             return Theme.fgSub;
         return Theme.fg;
     }
-    font.family: family.length ? family : (resolved === "seal" ? Theme.fontSeal : (resolved === "icon" ? Theme.fontIcons : Theme.fontUi))
+    font.family: family.length ? family : (resolved === "seal" ? Theme.fontSeal : (resolved === "icon" ? Theme.fontIcons : (hasCjk ? Theme.fontJp : Theme.fontUi)))
     font.pixelSize: size
     font.weight: resolved === "display" ? Font.Light : (resolved === "caption" || resolved === "head" ? Font.Normal : Font.Medium)
     font.letterSpacing: resolved === "display" ? -1.2 : (resolved === "head" ? Theme.captionTracking : 0)

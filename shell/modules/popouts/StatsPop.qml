@@ -61,7 +61,6 @@ Face {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "cpu"
                     px: 11
-                    family: Config.defaultFontUi
                     color: Theme.fgSub
                 }
                 BarText {
@@ -69,7 +68,6 @@ Face {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Host.cpuText
                     px: 13
-                    family: Config.defaultFontUi
                     color: Theme.fg
                 }
             }
@@ -104,7 +102,6 @@ Face {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "ram"
                     px: 11
-                    family: Config.defaultFontUi
                     color: Theme.fgSub
                 }
                 BarText {
@@ -112,7 +109,6 @@ Face {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Host.ramText
                     px: 13
-                    family: Config.defaultFontUi
                     color: Theme.fg
                 }
             }
@@ -145,7 +141,6 @@ Face {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "temp"
                 px: 11
-                family: Config.defaultFontUi
                 color: Theme.fgSub
             }
             BarText {
@@ -153,7 +148,6 @@ Face {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Host.tempText
                 px: 13
-                family: Config.defaultFontUi
                 color: Theme.fg
             }
         }
@@ -163,7 +157,6 @@ Face {
             visible: Host.cpuTip.length > 0
             text: Host.cpuTip
             px: 9
-            family: Config.defaultFontUi
             color: Theme.fgSub
             elide: Text.ElideRight
         }

@@ -50,7 +50,6 @@ Column {
                     BarText {
                         text: modelData.v
                         px: 13
-                        family: Config.defaultFontUi
                     }
                 }
             }
@@ -82,7 +81,6 @@ Column {
                 BarText {
                     text: modelData.v
                     px: 12
-                    family: Config.defaultFontUi
                     width: parent.width
                     elide: Text.ElideRight
                 }

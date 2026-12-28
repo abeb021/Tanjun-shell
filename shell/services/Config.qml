@@ -184,16 +184,33 @@ Singleton {
         if (Object.keys(sc).length)
             out.screens = sc;
         const idl = {};
-        if (idle.dimMin > 0 && idle.dimMin !== 2)
-            idl.dimMin = idle.dimMin;
-        if (idle.lockMin > 0 && idle.lockMin !== 5)
-            idl.lockMin = idle.lockMin;
-        if (idle.dpmsMin > 0 && idle.dpmsMin !== 10)
-            idl.dpmsMin = idle.dpmsMin;
-        if (idle.sleepMin > 0 && idle.sleepMin !== 15)
-            idl.sleepMin = idle.sleepMin;
-        if (idle.hibernateMin > 0 && idle.hibernateMin !== 30)
-            idl.hibernateMin = idle.hibernateMin;
+        const idlePin = (raw, def) => {
+            if (raw === undefined || raw === null || raw === "")
+                return undefined;
+            const n = Math.round(Number(raw));
+            if (!isFinite(n) || n < 0)
+                return undefined;
+            // Zero is an explicit "disabled" pin, so it must survive even
+            // though the built-in default is a positive number.
+            if (n !== 0 && n === def)
+                return undefined;
+            return n;
+        };
+        const dimPin = idlePin(idle.dimMin, 2);
+        if (dimPin !== undefined)
+            idl.dimMin = dimPin;
+        const lockPin = idlePin(idle.lockMin, 5);
+        if (lockPin !== undefined)
+            idl.lockMin = lockPin;
+        const dpmsPin = idlePin(idle.dpmsMin, 10);
+        if (dpmsPin !== undefined)
+            idl.dpmsMin = dpmsPin;
+        const sleepPin = idlePin(idle.sleepMin, 15);
+        if (sleepPin !== undefined)
+            idl.sleepMin = sleepPin;
+        const hibPin = idlePin(idle.hibernateMin, 30);
+        if (hibPin !== undefined)
+            idl.hibernateMin = hibPin;
         if (Object.keys(idl).length)
             out.idle = idl;
         return out;
@@ -292,11 +309,13 @@ Singleton {
             }
 
             property JsonObject idle: JsonObject {
-                property int dimMin: 0
-                property int lockMin: 0
-                property int dpmsMin: 0
-                property int sleepMin: 0
-                property int hibernateMin: 0
+                // `var` keeps an absent key distinct from an explicit 0, which
+                // disables that idle step instead of falling back to default.
+                property var dimMin: undefined
+                property var lockMin: undefined
+                property var dpmsMin: undefined
+                property var sleepMin: undefined
+                property var hibernateMin: undefined
             }
 
             property JsonObject theme: JsonObject {

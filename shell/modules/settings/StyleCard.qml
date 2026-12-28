@@ -79,8 +79,8 @@ Rectangle {
             radius: Theme.radius
         }
 
-        // The bar strip and its inner rule. Chrome draws a faint accent line on
-        // the inner edge; minimal has none.
+        // The bar strip and its inner rule. Chrome draws the same accent line
+        // as Theme.barLine/attachBorder on the inner edge; minimal has none.
         Item {
             id: strip
             x: 1
@@ -97,7 +97,7 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1
-                color: Theme.wash(root.tAccent, 0.22)
+                color: root.panel ? root.tAccent : "transparent"
             }
             Rectangle {
                 // A desk number with the active marker. Chrome puts a 2px pip on
@@ -246,13 +246,11 @@ Rectangle {
         BarText {
             text: root.label
             px: 14
-            family: Config.defaultFontUi
             color: root.current ? Theme.accent : Theme.fg
         }
         BarText {
             text: root.blurb
             px: 11
-            family: Config.defaultFontUi
             color: Theme.fgSub
             width: parent.width
             wrapMode: Text.Wrap

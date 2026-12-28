@@ -63,7 +63,6 @@ Item {
                             anchors.centerIn: parent
                             text: modelData.label
                             px: 10
-                            family: Config.defaultFontUi
                             font.letterSpacing: Theme.chipTracking
                             color: root.face === modelData.id ? Theme.accent : Theme.fgSub
                         }
@@ -113,7 +112,6 @@ Item {
                             anchors.centerIn: parent
                             text: "−"
                             px: 15
-                            family: Config.defaultFontUi
                             color: minusHover.hovered ? Theme.accent : Theme.fg
                         }
                         MouseArea {
@@ -131,7 +129,7 @@ Item {
                         height: parent.height
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        font.family: Config.defaultFontUi
+                        font.family: Theme.fontFor(text)
                         font.pixelSize: 13
                         color: Theme.fg
                         inputMethodHints: Qt.ImhDigitsOnly
@@ -156,7 +154,6 @@ Item {
                             anchors.centerIn: parent
                             text: "+"
                             px: 15
-                            family: Config.defaultFontUi
                             color: plusHover.hovered ? Theme.accent : Theme.fg
                         }
                         MouseArea {

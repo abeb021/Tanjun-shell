@@ -32,7 +32,6 @@ Item {
             width: parent.width
             text: root.desc
             px: 11
-            family: Config.defaultFontUi
             color: Theme.fgSub
             wrapMode: Text.Wrap
         }

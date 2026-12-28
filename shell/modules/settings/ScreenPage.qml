@@ -76,7 +76,6 @@ Column {
             horizontalAlignment: Text.AlignHCenter
             text: Screens.nightAt
             px: 12
-            family: Config.defaultFontUi
         }
         HudPick {
             width: 32
@@ -103,7 +102,6 @@ Column {
             horizontalAlignment: Text.AlignHCenter
             text: Screens.dayAt
             px: 12
-            family: Config.defaultFontUi
         }
         HudPick {
             width: 32
@@ -137,7 +135,6 @@ Column {
                     visible: Screens.pick === modelData.name
                     text: "ACTIVE"
                     px: 9
-                    family: Config.defaultFontUi
                     font.letterSpacing: 1
                     color: Theme.accent
                 }
@@ -160,7 +157,6 @@ Column {
     BarText {
         text: Compositor.screenNote
         role: "caption"
-        family: Config.defaultFontUi
         width: parent.width
         wrapMode: Text.Wrap
     }

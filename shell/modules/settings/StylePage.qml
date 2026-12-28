@@ -119,7 +119,6 @@ Column {
             return "";
         }
         px: 11
-        family: Config.defaultFontUi
         color: Theme.fgSub
         width: parent.width
         wrapMode: Text.Wrap
@@ -128,7 +127,6 @@ Column {
     BarText {
         text: "Click the strip to replay it with the current preset and speed."
         px: 11
-        family: Config.defaultFontUi
         color: Theme.fgSub
         width: parent.width
         wrapMode: Text.Wrap

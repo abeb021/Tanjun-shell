@@ -12,8 +12,40 @@ Face {
     focus: true
     Keys.onEscapePressed: UiMode.closeMenus()
 
-    property int viewYear: Number(Qt.formatDateTime(Time.now, "yyyy"))
-    property int viewMonth: Number(Qt.formatDateTime(Time.now, "M")) - 1
+    property int viewYear: 0
+    property int viewMonth: 0
+    property string _nowKey: ""
+
+    function syncNow() {
+        const n = Time.now;
+        viewYear = Number(Qt.formatDateTime(n, "yyyy"));
+        viewMonth = Number(Qt.formatDateTime(n, "M")) - 1;
+        _nowKey = Qt.formatDateTime(n, "yyyy-M");
+    }
+
+    function followNow() {
+        const key = Qt.formatDateTime(Time.now, "yyyy-M");
+        if (key === _nowKey)
+            return;
+        syncNow();
+    }
+
+    Component.onCompleted: syncNow()
+
+    Connections {
+        target: UiMode
+        function onPopoutChanged() {
+            if (UiMode.popout === "clock")
+                root.syncNow();
+        }
+    }
+
+    Connections {
+        target: Time
+        function onNowChanged() {
+            root.followNow();
+        }
+    }
 
     readonly property var cells: {
         const first = new Date(viewYear, viewMonth, 1);
@@ -57,7 +89,6 @@ Face {
                     BarText {
                         text: modelData.label || Config.prettyZone(modelData.id)
                         px: 9
-                        family: Config.defaultFontUi
                         font.letterSpacing: 1
                         color: Theme.fgSub
                     }
@@ -93,7 +124,6 @@ Face {
                 width: parent.width - 52
                 text: Qt.formatDateTime(new Date(root.viewYear, root.viewMonth, 1), "MMMM yyyy")
                 px: 12
-                family: Config.defaultFontUi
                 horizontalAlignment: Text.AlignHCenter
             }
             BarButton {
@@ -123,7 +153,6 @@ Face {
                     width: 38
                     text: modelData
                     px: 9
-                    family: Config.defaultFontUi
                     font.letterSpacing: 1
                     color: Theme.fgSub
                     horizontalAlignment: Text.AlignHCenter

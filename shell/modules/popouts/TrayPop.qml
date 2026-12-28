@@ -150,7 +150,6 @@ Face {
                     return root.labelOf(it.tooltipTitle || it.title || "");
                 }
                 px: 10
-                family: Config.defaultFontUi
                 color: Theme.fgSub
                 elide: Text.ElideRight
             }
