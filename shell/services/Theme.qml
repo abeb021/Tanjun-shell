@@ -93,6 +93,7 @@ Singleton {
         { kind: "dark", name: "goldenamber", label: "Golden Amber", bg: "#1b1b1f", surface: "#252525", fg: "#d4d4d4", accent: "#f59e0b" },
         { kind: "dark", name: "fierysunset", label: "Fiery Sunset", bg: "#1b1b1f", surface: "#252525", fg: "#d4d4d4", accent: "#f97316" },
         { kind: "dark", name: "rosepink", label: "Rose Pink", bg: "#1b1b1f", surface: "#252525", fg: "#d4d4d4", accent: "#ec4899" },
+        { kind: "dark", name: "blood", label: "Blood", bg: "#0a0a0a", surface: "#131211", fg: "#f2f2f2", accent: "#dc1f3a" },
         { kind: "white", name: "mocha", label: "Mocha", bg: "#1e1e2e", surface: "#313244", fg: "#cdd6f4", accent: "#cba6f7" },
         { kind: "white", name: "macchiato", label: "Macchiato", bg: "#24273a", surface: "#363a4f", fg: "#cad3f5", accent: "#c6a0f6" }
     ]

@@ -1,0 +1,16 @@
+{
+  "name": "blood",
+  "label": "Blood",
+  "kind": "dark",
+  "accent": "#dc1f3a",
+  "accentHover": "#f4475f",
+  "critical": "#ff4258",
+  "warning": "#d1bc8c",
+  "info": "#a8a195",
+  "good": "#9ccb7e",
+  "fg": "#f2f2f2",
+  "fgSub": "#a2a2a2",
+  "bg": "#0a0a0a",
+  "surface": "#131211",
+  "surfaceHover": "#1e1d1c"
+}
