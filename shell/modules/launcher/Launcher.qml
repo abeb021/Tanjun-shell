@@ -20,6 +20,7 @@ Scope {
             contentOpacity: card.opacity
             grabKeys: Compositor.isScreenFocused(modelData)
             dismissOthers: false
+            panelItem: card
             // The launcher is a search field; the card only holds the layout.
             focusField: query
 
@@ -45,9 +46,6 @@ Scope {
             property var clipLines: []
             property bool browse: false
             property string rowsBody: ""
-
-            // See `grabTarget` in OverlayHost.
-            readonly property Item contentItem: card
 
             onOpenChanged: {
                 browse = false;
@@ -318,6 +316,10 @@ Scope {
                 return vals[index];
             }
 
+            function clipId(line) {
+                return `${line || ""}`.split("\t")[0].replace(/[^0-9]/g, "");
+            }
+
             function rows() {
             const q = mode === "apps" ? win.rowsBody : win.body;
                 const out = [];
@@ -459,22 +461,24 @@ Scope {
                     } catch (e) {
                         Quickshell.execDetached(["gtk-launch", row.entry.id]);
                     }
-                    UiMode.launcherOpen = false;
+                    UiMode.closeMenus();
                     return;
                 }
                 if (row.kind === "calc") {
                     Quickshell.execDetached(["wl-copy", row.value]);
-                    UiMode.launcherOpen = false;
+                    UiMode.closeMenus();
                     return;
                 }
                 if (row.kind === "clip") {
-                    Quickshell.execDetached(["bash", "-c", `printf '%s\\n' ${shellQuote(row.line)} | cliphist decode | wl-copy`]);
-                    UiMode.launcherOpen = false;
+                    const id = clipId(row.line);
+                    if (id.length)
+                        Quickshell.execDetached(["bash", "-c", 'cliphist decode "$1" | wl-copy', "_", id]);
+                    UiMode.closeMenus();
                     return;
                 }
                 if (row.kind === "web") {
                     Quickshell.execDetached(["xdg-open", row.url]);
-                    UiMode.launcherOpen = false;
+                    UiMode.closeMenus();
                     return;
                 }
                 if (row.kind === "act") {
@@ -491,12 +495,8 @@ Scope {
                     else if (row.id === "search")
                         Quickshell.execDetached(["xdg-open", `https://open.spotify.com/search/${encodeURIComponent(row.query)}`]);
                     if (row.id === "search")
-                        UiMode.launcherOpen = false;
+                        UiMode.closeMenus();
                 }
-            }
-
-            function shellQuote(s) {
-                return "'" + String(s).replace(/'/g, "'\\''") + "'";
             }
 
             function runAct(id) {

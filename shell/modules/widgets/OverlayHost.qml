@@ -21,6 +21,15 @@ PanelWindow {
     // is no open/close for the compositor to animate. While hidden it drops its
     // input region, so it cannot swallow clicks.
     property bool keepMapped: false
+    // The panel/card whose rect counts as "inside" for the catch-away press.
+    // Overlays should name it explicitly; the first body child remains the
+    // fallback for older overlays. A full-screen backdrop must never be used
+    // here (Overview names its stage instead).
+    property Item panelItem: null
+    // Focus hand-over for this panel. `focusField` is the item that should hold
+    // the keys (a search box, the drawer); by default the panel item, falling
+    // back to the panel scope.
+    property Item focusField: null
 
     default property alias content: body.data
 
@@ -166,7 +175,10 @@ PanelWindow {
     Component.onCompleted: reportCatchAway()
     onDismissOthersChanged: reportCatchAway()
 
+    readonly property Item awayPanel: panelItem || (body.children.length > 0 ? body.children[0] : null)
+
     MouseArea {
+        id: catchAway
         z: -1
         anchors.fill: parent
         enabled: root.open && root.onThisScreen
@@ -175,9 +187,9 @@ PanelWindow {
             // because with OnDemand keyboard focus the press itself is the focus
             // assignment, so the panel never sees it — and the first click used
             // to close the menu it landed on.
-            const delegate = body.children.length > 0 ? body.children[0] : null;
-            const inside = delegate && delegate.visible
-                && delegate.contains(mapToItem(delegate, Qt.point(mouse.x, mouse.y)));
+            const delegate = root.awayPanel;
+            const inside = !!delegate && delegate.visible
+                && delegate.contains(delegate.mapFromItem(catchAway, Qt.point(mouse.x, mouse.y)));
             if (inside) {
                 keys.hold();
                 return;
@@ -187,11 +199,9 @@ PanelWindow {
         }
     }
 
-    // Focus hand-over for this panel. `focusField` is the item that should hold
-    // the keys (a search box, the drawer); by default it is the item that fills
-    // this host (the card), falling back to the panel scope.
-    property Item focusField: null
-    readonly property Item grabTarget: focusField || contentItem || focusScope
+    // Overlays without an explicit focusField still need a valid focus target;
+    // do not refer to an undeclared `contentItem` (it only existed on Launcher).
+    readonly property Item grabTarget: focusField || panelItem || focusScope
 
     Item {
         id: focusScope

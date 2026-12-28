@@ -14,7 +14,53 @@ import "modules/lock"
 import "modules/polkit"
 
 ShellRoot {
+    id: root
     property bool _idle: Idle.watching
+
+    // IPC input guards. The shell accepts strings from local callers, so keep
+    // paths and palette ids inside the shapes the rest of the shell expects
+    // instead of passing arbitrary values into file loads or exec argv.
+    function ipcSlug(value) {
+        const s = `${value || ""}`.toLowerCase();
+        return /^[a-z0-9_-]{1,64}$/.test(s) ? s : "";
+    }
+
+    function ipcWallPath(value) {
+        let s = `${value || ""}`;
+        if (!s.length || s.length > 4096)
+            return "";
+        if (/[\u0000-\u001f\u007f]/.test(s))
+            return "";
+        if (s.startsWith("file://")) {
+            s = s.slice(7);
+            if (s.startsWith("localhost/"))
+                s = s.slice("localhost".length);
+            if (!s.startsWith("/"))
+                return "";
+            try {
+                s = decodeURIComponent(s);
+            } catch (e) {
+                return "";
+            }
+        } else if (s === "~") {
+            s = `${Quickshell.env("HOME") || ""}`;
+        } else if (s.startsWith("~/")) {
+            s = `${Quickshell.env("HOME") || ""}${s.slice(1)}`;
+        }
+        if (!s.startsWith("/") || /[\u0000-\u001f\u007f]/.test(s))
+            return "";
+        const parts = s.split("/");
+        const clean = [];
+        for (let i = 0; i < parts.length; i++) {
+            const part = parts[i];
+            if (!part.length || part === ".")
+                continue;
+            if (part === "..")
+                return "";
+            clean.push(part);
+        }
+        return `/${clean.join("/")}`;
+    }
 
     // `Screens` is a lazy QML singleton: nothing else reads it during boot, so
     // its gamma daemon, day/night timer and monitor list would sleep until the
@@ -102,7 +148,8 @@ ShellRoot {
         }
 
         function openSettingsPage(id: string): void {
-            SettingsNav.openPage(id);
+            if (`${id || ""}`.length <= 64)
+                SettingsNav.openPage(`${id || ""}`);
         }
 
         function pollJson(): string {
@@ -142,7 +189,10 @@ ShellRoot {
         }
 
         function setSunset(raw: string): string {
-            return Screens.applySunset(raw);
+            const s = `${raw || ""}`;
+            if (s.length > 4096)
+                return Screens.sunsetJson();
+            return Screens.applySunset(s);
         }
 
         function deskJson(): string {
@@ -159,7 +209,10 @@ ShellRoot {
         }
 
         function setIdle(raw: string): string {
-            return Idle.applyIdle(raw);
+            const s = `${raw || ""}`;
+            if (s.length > 2048)
+                return Idle.idleJson();
+            return Idle.applyIdle(s);
         }
 
         function styles(): string {
@@ -171,12 +224,14 @@ ShellRoot {
         }
 
         function setStyle(id: string): string {
-            Theme.setStyle(id);
+            if (`${id || ""}`.length <= 64)
+                Theme.setStyle(`${id || ""}`);
             return JSON.stringify(Theme.style);
         }
 
         function setBarEdge(edge: string): string {
-            Theme.setBarEdge(edge);
+            if (`${edge || ""}`.length <= 32)
+                Theme.setBarEdge(`${edge || ""}`);
             return Theme.barEdge;
         }
 
@@ -189,7 +244,8 @@ ShellRoot {
         }
 
         function setMotion(id: string): string {
-            Motion.setMotion(id);
+            if (`${id || ""}`.length <= 32)
+                Motion.setMotion(`${id || ""}`);
             return JSON.stringify(Motion.snapshot());
         }
 
@@ -199,13 +255,24 @@ ShellRoot {
         }
 
         function setTheme(kind: string, name: string): string {
-            Theme.setTheme(kind, name);
+            const k = root.ipcSlug(kind);
+            const n = root.ipcSlug(name);
+            // Only the shipped palette shape reaches Theme.setTheme. "wall" is
+            // the special derived palette; other ids must be plain slugs.
+            if (n === "wall") {
+                Theme.setTheme(k.length ? k : "wall", "wall");
+            } else if ((k === "dark" || k === "white") && n.length) {
+                Theme.setTheme(k, n);
+            }
             return JSON.stringify(Theme.snapshot());
         }
 
         function setWallpaper(path: string): string {
-            Theme.setWallpaper(path);
-            return path;
+            const p = root.ipcWallPath(path);
+            if (!p.length)
+                return "";
+            Theme.setWallpaper(p);
+            return `${path}`;
         }
 
         function setSampleWall(on: string): string {
@@ -218,13 +285,18 @@ ShellRoot {
         }
 
         function setWallFolder(path: string): string {
-            UiMode.setWallFolder(path);
+            const p = root.ipcWallPath(path);
+            if (p.length)
+                UiMode.setWallFolder(p);
             return UiMode.wallFolder;
         }
 
         function pickWall(path: string): string {
-            UiMode.pickWall(path);
-            return path;
+            const p = root.ipcWallPath(path);
+            if (!p.length)
+                return "";
+            UiMode.pickWall(p);
+            return `${path}`;
         }
 
         function toggleLauncher(): void {
@@ -288,6 +360,10 @@ ShellRoot {
         }
 
         function unlock(): void {
+            // Test-harness escape hatch only: a local IPC caller must not be
+            // able to lift a real locked session without PAM authentication.
+            if (!Lock.testHost)
+                return;
             Lock.unlock();
         }
 

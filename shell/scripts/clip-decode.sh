@@ -15,13 +15,26 @@ if [[ "${1:-}" == "--gc" ]]; then
   exit 0
 fi
 
-line="${1:-}"
-[[ -n "$line" ]] || exit 1
-id="${line%%$'\t'*}"
+# The row id arrives on stdin so clipboard content never appears in argv.
+# Keep a single-argument fallback for older callers, but only the numeric id
+# prefix is ever used.
+if [[ $# -ge 1 && -n "${1:-}" ]]; then
+  raw="$1"
+else
+  IFS= read -r raw || true
+fi
+[[ -n "${raw:-}" ]] || exit 1
+id="${raw%%$'\t'*}"
 id="${id//[^0-9]/}"
 [[ -n "$id" ]] || exit 1
 out="$dir/$id"
 if [[ ! -s "$out" ]]; then
-  printf '%s\n' "$line" | cliphist decode >"$out"
+  tmp="$(mktemp "$dir/.$id.XXXXXX")" || exit 1
+  if cliphist decode "$id" >"$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+    mv -f "$tmp" "$out"
+  else
+    rm -f "$tmp"
+    exit 1
+  fi
 fi
 printf '%s\n' "$out"

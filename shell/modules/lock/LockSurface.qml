@@ -225,21 +225,41 @@ Item {
         role: "caption"
     }
 
+    function refocus() {
+        if (!Lock.locked || Lock.busy)
+            return;
+        // The input is disabled while a PAM attempt runs, which drops its
+        // active focus. Re-enabling it does not restore focus, so hand it back
+        // after the enabled binding has settled.
+        Qt.callLater(() => {
+            if (Lock.locked && !Lock.busy)
+                box.forceActiveFocus();
+        });
+    }
+
     onIsFocusedChanged: {
         if (Lock.locked)
-            box.forceActiveFocus();
+            refocus();
     }
 
     Connections {
         target: Lock
         function onLockedChanged() {
             if (Lock.locked)
-                box.forceActiveFocus();
+                refocus();
+        }
+        function onBusyChanged() {
+            if (!Lock.busy)
+                refocus();
+        }
+        function onFailChanged() {
+            if (Lock.fail)
+                refocus();
         }
     }
 
     Component.onCompleted: {
         if (Lock.locked)
-            box.forceActiveFocus();
+            refocus();
     }
 }
