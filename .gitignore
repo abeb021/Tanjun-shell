@@ -9,7 +9,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Cursor — local only (rules, research, IDE)
+# Local agent rules/research and editor state (not tracked)
 .cursor/
 .cursor/**
 .agent/

@@ -6,15 +6,17 @@ cd Tanjun-shell
 bash scripts/setup.sh --hyprland   # or --niri
 ```
 
-`setup.sh` links `shell/` to `~/.config/quickshell`, writes compositor autostart and binds, and copies lock PAM to `~/.config/tanjun/pam` (mode 600). That PAM directory is trusted like sudoers: group- or world-writable files are refused.
+`setup.sh` links the checkout into `~/.local/share/tanjun` and `shell/` into `~/.config/quickshell`, writes the Hyprland (`~/.config/hypr/hyprland.lua` plus the default theme pointer) or niri (`~/.config/niri/config.kdl` plus the `~/.config/niri/tanjun` link) compositor stub, seeds `~/.local/state/tanjun/state.json` and niri's palette strip, and installs lock PAM to `~/.config/tanjun/pam` via `shell/scripts/tanjun-pam.py` (mode 600). That PAM directory is trusted like sudoers: group- or world-writable files or directories are refused. The shell also refreshes the PAM copy on start.
+
+Compositor binds and autostart are not written by `setup.sh`; they live in `compositors/` (`hyprland/modules/binds.lua`, `hyprland/modules/autostart.lua`, `niri/config/keybinds.kdl`, `niri/config/autostart.kdl`) and are loaded from the checkout/stub.
 
 Needs [Quickshell](https://quickshell.outfoxxed.me) on `PATH`. Compositor rice lives next to the shell, not inside it:
 
 ```
-compositors/hyprland/   lua, one concern per modules/ file
-compositors/niri/       kdl
+compositors/hyprland/   lua rice, one concern per modules/ file
+compositors/niri/       kdl rice
 shell/                  Quickshell (bar, launcher, lock, settings, …)
-scripts/setup.sh
+scripts/setup.sh        link checkout, write stubs, install PAM
 ```
 
 Restart the compositor after setup, or start Quickshell yourself:
@@ -22,6 +24,17 @@ Restart the compositor after setup, or start Quickshell yourself:
 ```bash
 quickshell -p ~/.config/quickshell
 ```
+
+## Packages
+
+`setup.sh` checks and installs missing packages with `pacman` on Arch (falling back to `yay`/`paru` for AUR names). The core set includes:
+
+- `quickshell`, `matugen` (wallpaper palettes), `python3` (`python` on Arch; scripts and PAM helper), `libnotify` (`notify-send` for Bluetooth/clipboard notices)
+- `cliphist`, `wl-clipboard`, `brightnessctl`, `playerctl`, `libqalculate`, `kitty`, `yazi`, `bluez-utils`, `ffmpeg`, `mpvpaper`
+- `ttf-jetbrains-mono`, `noto-fonts-cjk`, `ttf-nerd-fonts-symbols`
+- Hyprland: `hyprland`, `hyprpaper`, `hyprsunset`, `hyprshot`
+- niri: `niri`, `swaybg`, `xwayland-satellite`, `wl-gammarelay-rs` (night light)
+- optional OBS recording (`scripts/record.sh`, `scripts/obs-rec.py`): `python-websocket-client` (install `obs-studio` separately)
 
 ## NixOS / Home Manager
 
@@ -69,7 +82,7 @@ On rebuild, Home Manager:
 
 - symlinks `~/.local/share/tanjun` and `~/.config/quickshell` to that checkout
 - writes the Hyprland or niri compositor stub under `~/.config`
-- installs `tanjun-quickshell` (same binary as `quickshell -p ~/.config/quickshell`) plus the plain `quickshell`/`qs` binaries used by the compositor autostart and binds, `matugen` for wallpaper palettes, and `swaybg` on niri (niri draws no wallpaper itself)
+- installs `tanjun-quickshell` (same binary as `quickshell -p ~/.config/quickshell`) plus the plain `quickshell`/`qs` binaries used by the compositor autostart and binds, `matugen` for wallpaper palettes, `python3`, `libnotify`, and `python-websocket-client` for optional OBS recording, plus `wl-gammarelay-rs` and `swaybg` on niri (niri draws no wallpaper itself)
 
 The other runtime tools (`cliphist`, `wl-clipboard`, `brightnessctl`, `playerctl`, `libqalculate`, `ffmpeg`, compositor helpers) stay in your NixOS modules. Hyprland autostart in the Tanjun rice still starts Quickshell; you can call `tanjun-quickshell` manually instead.
 

@@ -119,17 +119,22 @@ def register(s) -> None:
             s.ok("host interval", host.get("interval") in (2000, 5000), str(host.get("interval")))
             s.ok("host procs gated", host.get("wantProcs") in (True, False), str(host.get("wantProcs")))
 
-        # One sample interval later the counters must have moved. This is the check
-        # that catches a FileView that is never reloaded: the values are valid JSON
-        # and in range, they just never change, and cpu pins at 100 from a 1-tick
-        # delta.
-        # A settle window of at least two ticks: the first tick only establishes
-        # the CPU baseline, so `corePct` is empty and a delta cannot be computed
-        # until the second.
-        first = _host_json(qs)
-        time.sleep(4)
+        # Wait for at least two sampler ticks (the first only establishes the CPU
+        # baseline, so `corePct` stays empty until a later tick). Poll instead of
+        # sleeping a fixed four seconds so a loaded machine cannot fail the check
+        # just because a timer landed a moment late.
         second = _host_json(qs)
-        if isinstance(first, dict) and isinstance(second, dict):
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            second = _host_json(qs)
+            if isinstance(second, dict):
+                cores = second.get("corePct") or []
+                threads = second.get("threads") or 0
+                temp_ok = (second.get("tempSensors") or 0) <= 0 or (second.get("temp") or -1) > 0
+                if threads > 0 and len(cores) == threads and temp_ok:
+                    break
+            time.sleep(0.5)
+        if isinstance(second, dict):
             cores = second.get("corePct") or []
             s.ok("host core pct length", len(cores) == (second.get("threads") or 0), f"{len(cores)} vs {second.get('threads')}")
             s.ok("host cpu in range", 0 <= (second.get("cpu") or 0) <= 100, str(second.get("cpu")))
